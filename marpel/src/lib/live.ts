@@ -85,6 +85,7 @@ interface ProfileRow {
   active: boolean;
   created_at: string;
   last_login_at: string | null;
+  must_change_password?: boolean;
 }
 export const profileToUser = (p: ProfileRow): User => ({
   id: p.id,
@@ -98,6 +99,7 @@ export const profileToUser = (p: ProfileRow): User => ({
   active: p.active,
   createdAt: p.created_at,
   lastLoginAt: p.last_login_at ?? undefined,
+  mustChangePassword: !!p.must_change_password,
 });
 
 export async function loadProfiles(): Promise<User[]> {

@@ -23,6 +23,8 @@ export interface User {
   active: boolean;
   createdAt: ISODate;
   lastLoginAt?: ISODate;
+  /** Production: must set a new password at next sign-in (new or reset accounts). */
+  mustChangePassword?: boolean;
 }
 
 export interface Attachment {

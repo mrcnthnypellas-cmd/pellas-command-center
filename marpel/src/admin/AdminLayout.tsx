@@ -180,10 +180,21 @@ function UserMenu() {
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const [pw, setPw] = useState(false);
+  const [changed, setChanged] = useState(false);
   if (!user) return null;
+  const forced = LIVE && !!user.mustChangePassword && !changed;
   return (
     <div className="relative">
-      {pw && <ChangePassword onClose={() => setPw(false)} />}
+      {(pw || forced) && (
+        <ChangePassword
+          required={forced}
+          onClose={() => setPw(false)}
+          onChanged={() => {
+            setChanged(true);
+            setPw(false);
+          }}
+        />
+      )}
       <button type="button" onClick={() => setOpen(!open)} className="flex items-center gap-2.5 rounded-xl py-1 pl-1 pr-2 hover:bg-white/5">
         <Avatar name={user.name} />
         <span className="hidden text-left lg:block">
@@ -263,7 +274,8 @@ function UserMenu() {
   );
 }
 
-function ChangePassword({ onClose }: { onClose: () => void }) {
+function ChangePassword({ onClose, onChanged, required }: { onClose: () => void; onChanged: () => void; required?: boolean }) {
+  const { logout } = useSession();
   const { push } = useToast();
   const [a, setA] = useState('');
   const [b, setB] = useState('');
@@ -274,22 +286,32 @@ function ChangePassword({ onClose }: { onClose: () => void }) {
     if (a !== b) return setErr('The two passwords do not match.');
     setBusy(true);
     const { error } = await sb().auth.updateUser({ password: a });
+    if (error) {
+      setBusy(false);
+      return setErr(error.message);
+    }
+    await sb().rpc('password_changed');
     setBusy(false);
-    if (error) return setErr(error.message);
     push({ tone: 'success', title: 'Password changed' });
-    onClose();
+    onChanged();
   };
   return (
     <Modal
       open
-      onClose={onClose}
-      title="Change password"
+      onClose={required ? () => undefined : onClose}
+      title={required ? 'Set your own password' : 'Change password'}
       size="sm"
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          {required ? (
+            <Button variant="ghost" onClick={() => logout()}>
+              Sign out
+            </Button>
+          ) : (
+            <Button variant="ghost" onClick={onClose}>
+              Cancel
+            </Button>
+          )}
           <Button variant="gold" onClick={save} disabled={busy}>
             {busy ? 'Saving…' : 'Save password'}
           </Button>
@@ -297,6 +319,7 @@ function ChangePassword({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="space-y-4">
+        {required && <p className="rounded-lg bg-gold-400/10 px-3 py-2 text-sm text-gold-100">You signed in with a temporary password. Please choose your own before continuing.</p>}
         <Field label="New password" hint="At least 10 characters">
           <Input type="password" value={a} onChange={(e) => setA(e.target.value)} autoComplete="new-password" />
         </Field>

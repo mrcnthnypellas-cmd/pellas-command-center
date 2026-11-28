@@ -4,8 +4,15 @@ import { Avatar, Badge, Button, Card, CardHeader, Field, Input, Modal, PageHeade
 import { actorOf, audit } from '../lib/actions';
 import { CAPABILITIES, ROLE_LABEL } from '../lib/permissions';
 import { useSession, useStore, useToast } from '../lib/store';
+import { LIVE, sb } from '../lib/supabase';
 import type { Role, User } from '../lib/types';
 import { clean, fmtDateTime, isEmail, timeAgo, uid } from '../lib/utils';
+
+const genPassword = () => {
+  const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  const r = crypto.getRandomValues(new Uint32Array(12));
+  return 'Mt-' + Array.from(r, (n) => a[n % a.length]).join('');
+};
 
 const ROLE_TONE: Record<Role, 'gold' | 'blue' | 'slate'> = { super_admin: 'gold', admin: 'blue', staff: 'slate' };
 
@@ -16,7 +23,8 @@ function Cell({ v }: { v: boolean | string }) {
 }
 
 export default function Users() {
-  const { db, update } = useStore();
+  const { db, update, reloadProfiles } = useStore();
+  const [busy, setBusy] = useState(false);
   const { user, expiresAt } = useSession();
   const { push } = useToast();
   const [tab, setTab] = useState<'users' | 'roles' | 'audit'>('users');
@@ -26,16 +34,47 @@ export default function Users() {
   const isNew = edit ? !db.users.some((u) => u.id === edit.id) : false;
   const audits = db.audit.filter((a) => !q || `${a.user} ${a.action} ${a.target}`.toLowerCase().includes(q.toLowerCase()));
 
-  const save = () => {
+  const save = async () => {
     if (!edit) return;
     if (clean(edit.name).length < 2) return setErr('Name is required');
     if (!isEmail(edit.email)) return setErr('Valid email required');
     if (!/^[a-z0-9._-]{3,}$/.test(edit.username)) return setErr('Username: 3+ lowercase letters, numbers, . _ -');
     if (db.users.some((u) => u.username === edit.username && u.id !== edit.id)) return setErr('Username already taken');
-    if (edit.password.length < 8) return setErr('Password must be at least 8 characters');
+    if (!LIVE && edit.password.length < 8) return setErr('Password must be at least 8 characters');
+    if (LIVE && (isNew || edit.password) && edit.password.length < 10) return setErr('Password must be at least 10 characters');
     const supers = db.users.filter((u) => u.role === 'super_admin' && u.active && u.id !== edit.id).length;
     if ((edit.role !== 'super_admin' || !edit.active) && db.users.find((u) => u.id === edit.id)?.role === 'super_admin' && supers === 0) return setErr('At least one active Super Administrator is required');
     if (edit.id === user?.id && !edit.active) return setErr('You cannot deactivate your own account');
+    if (LIVE) {
+      // Accounts and passwords are handled by a secure server function; profile details save normally.
+      setBusy(true);
+      try {
+        if (isNew || edit.password) {
+          const { data, error } = await sb().functions.invoke('manage-users', {
+            body: isNew
+              ? { action: 'create', email: edit.email.trim(), password: edit.password, name: clean(edit.name, 120), username: edit.username, role: edit.role, title: edit.title, phone: edit.phone, active: edit.active }
+              : { action: 'set_password', id: edit.id, password: edit.password },
+          });
+          const msg = (data as { error?: string } | null)?.error ?? (error ? await (error as { context?: Response }).context?.json?.().then((j: { error?: string }) => j.error).catch(() => null) ?? error.message : null);
+          if (msg) {
+            setErr(msg);
+            return;
+          }
+        }
+        if (isNew) await reloadProfiles();
+        else
+          update((d) => {
+            const i = d.users.findIndex((u) => u.id === edit.id);
+            if (i >= 0) d.users[i] = { ...edit, password: '' };
+            audit(d, actorOf(user), 'Updated user', edit.name);
+          });
+        push({ tone: 'success', title: isNew ? 'User created' : 'User updated', body: isNew || edit.password ? 'They will be asked to choose their own password at first sign-in.' : undefined });
+        setEdit(null);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     update((d) => {
       const i = d.users.findIndex((u) => u.id === edit.id);
       if (i >= 0) d.users[i] = edit;
@@ -208,8 +247,8 @@ export default function Users() {
               <Button variant="ghost" onClick={() => setEdit(null)}>
                 Cancel
               </Button>
-              <Button variant="gold" onClick={save}>
-                Save user
+              <Button variant="gold" onClick={save} disabled={busy}>
+                {busy ? 'Saving…' : 'Save user'}
               </Button>
             </>
           }
@@ -222,7 +261,7 @@ export default function Users() {
               <Input value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} />
             </Field>
             <Field label="Email" required>
-              <Input type="email" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} />
+              <Input type="email" value={edit.email} disabled={LIVE && !isNew} onChange={(e) => setEdit({ ...edit, email: e.target.value })} />
             </Field>
             <Field label="Phone">
               <Input value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} />
@@ -239,10 +278,10 @@ export default function Users() {
                 ))}
               </Select>
             </Field>
-            <Field label={isNew ? 'Password' : 'Reset password'} hint="Minimum 8 characters. Production: hashed by the auth provider; users reset via email.">
+            <Field label={isNew ? (LIVE ? 'Temporary password' : 'Password') : 'Reset password'} hint={LIVE ? (isNew ? 'At least 10 characters. Share it privately; they must change it at first sign-in.' : 'Leave blank to keep the current password.') : 'Minimum 8 characters. Production: hashed by the auth provider; users reset via email.'}>
               <div className="flex gap-2">
                 <Input type="text" value={edit.password} onChange={(e) => setEdit({ ...edit, password: e.target.value })} />
-                <Button icon={<KeyRound className="h-4 w-4" />} onClick={() => setEdit({ ...edit, password: Math.random().toString(36).slice(2, 8) + 'A!' + Math.floor(Math.random() * 90 + 10) })} title="Generate password" />
+                <Button icon={<KeyRound className="h-4 w-4" />} onClick={() => setEdit({ ...edit, password: genPassword() })} title="Generate password" />
               </div>
             </Field>
             <div className="self-end pb-2">
