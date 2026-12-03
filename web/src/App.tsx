@@ -14,6 +14,7 @@ import MyAttendance from "./pages/employee/MyAttendance";
 import Corrections from "./pages/Corrections";
 import Overtime from "./pages/Overtime";
 import Tasks from "./pages/Tasks";
+import Helpdesk from "./pages/Helpdesk";
 import Chat from "./pages/Chat";
 import Reports from "./pages/Reports";
 import AuditLog from "./pages/admin/AuditLog";
@@ -40,6 +41,7 @@ export default function App() {
                 <Route path="/overtime" element={<Overtime />} />
                 <Route path="/payroll" element={<RequireRole roles={["admin", "hr"]}><Payroll /></RequireRole>} />
                 <Route path="/tasks" element={<Tasks />} />
+                <Route path="/helpdesk" element={<Helpdesk />} />
                 <Route path="/chat" element={<Chat />} />
                 <Route path="/reports" element={<RequireRole roles={["admin", "hr"]}><Reports /></RequireRole>} />
                 <Route path="/audit-log" element={<RequireRole roles={["admin"]}><AuditLog /></RequireRole>} />

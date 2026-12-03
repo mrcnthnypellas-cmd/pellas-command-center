@@ -202,6 +202,35 @@ export interface Task {
   assigner?: { first_name: string; last_name: string } | null;
 }
 
+export type TicketCategory = "it" | "hr" | "payroll" | "facilities" | "other";
+export type TicketPriority = "low" | "medium" | "high";
+export type TicketStatus = "open" | "in_progress" | "resolved" | "closed";
+
+export interface Ticket {
+  id: string;
+  company_id: string;
+  requester_id: string;
+  assigned_to: string | null;
+  category: TicketCategory;
+  priority: TicketPriority;
+  status: TicketStatus;
+  subject: string;
+  description: string | null;
+  created_at: string;
+  updated_at: string;
+  resolved_at: string | null;
+  requester?: { first_name: string; last_name: string; photo_url: string | null } | null;
+  assignee?: { first_name: string; last_name: string; photo_url: string | null } | null;
+}
+
+export interface TicketComment {
+  id: string;
+  ticket_id: string;
+  author_id: string;
+  message: string;
+  created_at: string;
+}
+
 export interface Notification {
   id: string;
   user_id: string;
