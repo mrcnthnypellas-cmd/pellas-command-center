@@ -74,7 +74,7 @@ const lastAdmin = (users: User[], id: string) =>
 
 export const useStore = create<State>((set, get) => {
   const save = (key: string, value: unknown) => {
-    const ok = storage.write(key, value);
+    const ok = storage.write(key, value) && isDurable;
     if (!ok !== get().saveFailed) set({ saveFailed: !ok });
   };
   const me = () => get().users.find((u) => u.id === get().sessionId) ?? null;
