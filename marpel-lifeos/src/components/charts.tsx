@@ -77,21 +77,21 @@ export const Plot = ({ labels, series, fmt, kind, height: least, max }: { labels
       {w > 0 && n > 0 && (
         <svg width={w} height={height} tabIndex={0} role="img" aria-label={`Chart of ${series.map((s) => s.name).join(', ')}. Use left and right arrows to read values.`} className="absolute inset-0 touch-pan-y"
           onPointerMove={find} onPointerDown={find} onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)} onKeyDown={key}>
-          {[0, 0.5, 1].map((k) => <g key={k}><line x1={L} x2={w - R} y1={y(top * k)} y2={y(top * k)} stroke="#2c2925" /><text x={L - 8} y={y(top * k) + 4} textAnchor="end" fontSize="13" fill="#9c9384">{fmt(top * k)}</text></g>)}
-          {labels.map((l, i) => (n - 1 - i) % every === 0 && <text key={i} x={x(i)} y={height - 7} textAnchor={kind === 'line' && i === n - 1 && n > 1 ? 'end' : 'middle'} fontSize="13" fill="#9c9384">{l}</text>)}
-          {kind === 'line' && at !== null && <line x1={x(at)} x2={x(at)} y1={T} y2={T + ih} stroke="#6f675b" />}
+          {[0, 0.5, 1].map((k) => <g key={k}><line x1={L} x2={w - R} y1={y(top * k)} y2={y(top * k)} stroke="var(--color-line)" /><text x={L - 8} y={y(top * k) + 4} textAnchor="end" fontSize="13" fill="var(--color-mute)">{fmt(top * k)}</text></g>)}
+          {labels.map((l, i) => (n - 1 - i) % every === 0 && <text key={i} x={x(i)} y={height - 7} textAnchor={kind === 'line' && i === n - 1 && n > 1 ? 'end' : 'middle'} fontSize="13" fill="var(--color-mute)">{l}</text>)}
+          {kind === 'line' && at !== null && <line x1={x(at)} x2={x(at)} y1={T} y2={T + ih} stroke="var(--color-edge)" />}
           {kind === 'line' ? series.map((s, k) => {
             const d = s.values.map((v, i) => `${i ? 'L' : 'M'}${x(i)} ${y(v)}`).join('');
             return <g key={s.name}>
               {k === 0 && series.length === 1 && <path d={`${d}L${x(n - 1)} ${T + ih}L${x(0)} ${T + ih}z`} fill={s.color} opacity=".12" />}
               <path d={d} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-              <circle cx={x(at ?? n - 1)} cy={y(s.values[at ?? n - 1])} r="5" fill={s.color} stroke="#151412" strokeWidth="2" />
+              <circle cx={x(at ?? n - 1)} cy={y(s.values[at ?? n - 1])} r="5" fill={s.color} stroke="var(--color-panel)" strokeWidth="2" />
             </g>;
           }) : labels.map((_, i) => <g key={i}>{series.map((s, k) => <g key={s.name}>{column(x(i) - (bw * series.length + 2 * (series.length - 1)) / 2 + k * (bw + 2), s.values[i], s.color, at !== null && at !== i)}</g>)}</g>)}
         </svg>
       )}
       {at !== null && at < n && (
-        <div className="pointer-events-none absolute top-0 z-10 min-w-32 rounded-lg border border-[#423d35] bg-raised px-3 py-2 text-[13px] shadow-xl shadow-black/60"
+        <div className="pointer-events-none absolute top-0 z-10 min-w-32 rounded-lg border border-rule bg-raised px-3 py-2 text-[13px] shadow-xl shadow-black/60"
           style={x(at) > w / 2 ? { right: w - x(at) + 14 } : { left: x(at) + 14 }}>
           <p className="mb-1 text-mute">{labels[at]}</p>
           {series.map((s) => <p key={s.name} className="flex items-center gap-2 whitespace-nowrap"><i className="h-2 w-2 rounded-[2px]" style={{ background: s.color }} /><b className="font-semibold">{fmt(s.values[at])}</b><span className="text-soft">{s.name}</span></p>)}
@@ -106,7 +106,7 @@ export const Ring = ({ value, size = 92, label, stroke = 7 }: { value: number; s
   return (
     <div className="relative grid flex-none place-items-center" style={{ width: size, height: size }} role="img" aria-label={`${label ?? 'Progress'} ${value}%`}>
       <svg width={size} height={size} className="absolute -rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#2c2925" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-line)" strokeWidth={stroke} />
         {value > 0 && <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-gold)" strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${(c * Math.min(100, value)) / 100} ${c}`} style={{ transition: 'stroke-dasharray .5s' }} />}
       </svg>
       <span className="font-medium" style={{ fontSize: size * 0.23 }}>{value}%</span>
@@ -124,7 +124,7 @@ export const RankBars = ({ rows, fmt, max }: { rows: { label: string; value: num
         return (
           <li key={r.label}>
             <div className="mb-1.5 flex justify-between gap-3 text-sm"><span>{r.label}</span><span className={cx(over ? 'text-bad' : 'text-soft')}>{fmt(r.value)}{r.limit ? <span className="text-mute"> of {fmt(r.limit)}{over && ', over'}</span> : null}</span></div>
-            <div className="relative h-2 rounded-full bg-[#2c2925]">
+            <div className="relative h-2 rounded-full bg-line">
               <div className="grow-x h-full rounded-full" style={{ width: `${Math.min(100, (r.value / (r.limit || top)) * 100)}%`, background: over ? 'var(--color-s3)' : 'var(--color-s1)' }} />
             </div>
           </li>

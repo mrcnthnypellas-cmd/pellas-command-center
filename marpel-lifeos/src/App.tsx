@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, type ReactNode } from 'react';
 import { Lock } from 'lucide-react';
+import { applyTheme } from '@/data/themes';
 import { MODULE_LABEL } from '@/nav';
 import type { ModuleId } from '@/types';
 import { useMe, useStore } from '@/state/store';
@@ -55,6 +56,8 @@ const Denied = ({ body }: { body: string }) => <Page title="No access"><Panel><E
 
 export const App = () => {
   const me = useMe(), ready = useStore((s) => !!s.ws);
+  const theme = useStore((s) => s.ws?.theme);
+  useLayoutEffect(() => applyTheme(theme), [theme]);
   const { page, id } = useRoute();
   const signedIn = me && ready;
   const key = ROUTES[page] ? page : 'dashboard', r = ROUTES[key];

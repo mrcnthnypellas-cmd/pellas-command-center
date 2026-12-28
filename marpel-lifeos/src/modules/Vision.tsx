@@ -25,7 +25,7 @@ export const Vision = () => {
     <Page title="Future vision" actions={<AddButton onClick={() => editVision()}>Add milestone</AddButton>}>
       <div className="grid gap-px overflow-hidden rounded-[14px] border border-line bg-line lg:grid-cols-3">
         {HORIZONS.map((h, i) => (
-          <section key={h} className="flex flex-col p-6" style={{ background: ['#2a2317', '#211c14', '#191612'][i] }}>
+          <section key={h} className="flex flex-col p-6" style={{ background: `color-mix(in srgb, var(--color-glow) ${[100, 60, 25][i]}%, var(--color-panel))` }}>
             <div className="flex items-center justify-between"><h2 className="text-champagne">{NAMES[h]}</h2><IconButton icon={Pencil} size={16} label={`Edit ${NAMES[h].toLowerCase()} vision`} onClick={() => write(h)} /></div>
             {ws.visionStatements[h] ? <p className="mt-2 flex-1 font-display text-[21px] leading-snug">{ws.visionStatements[h]}</p> : <button type="button" onClick={() => write(h)} className="mt-2 flex-1 text-left text-mute underline underline-offset-4">Write your {NAMES[h].toLowerCase()} vision</button>}
           </section>
@@ -34,14 +34,14 @@ export const Vision = () => {
       <Panel title="The road ahead" action={<Select label="Area" value={area} onChange={setArea} options={[{ value: '', label: 'All areas' }, ...opts(VISION_AREAS)]} />}>
         {ahead.length ? (
           <div className="scroll-x"><div className="relative mx-3 h-[400px] min-w-[960px]">
-            <div className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded bg-gradient-to-r from-champagne via-gold to-[#4d3c1d]" />
+            <div className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded bg-gradient-to-r from-champagne via-gold to-chip" />
             {[0, 1, 2, 3, 4, 5].map((y) => <div key={y} className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: `${pos(addDays(T, y * 365))}%` }}><i className="block h-4 w-4 rounded-full border-[3px] border-champagne bg-panel" /><span className={cx('absolute top-5 text-[13px] whitespace-nowrap text-mute', y === 5 ? 'right-0' : y === 0 ? 'left-0' : 'left-1/2 -translate-x-1/2')}>{y ? `Year ${y}` : 'Today'}</span></div>)}
             {ahead.map((v, i) => {
               const p = pos(v.date), up = i % 2 === 0, lane = Math.floor(i / 2) % 2, h = lane ? 126 : 54;
               return (
                 <div key={v.id} className="absolute" style={{ left: `${p}%`, top: up ? `calc(50% - ${h}px)` : '50%', height: h }}>
                   <i className={cx('absolute top-0 h-full w-px', v.done ? 'bg-good' : 'bg-gold/50')} />
-                  <button type="button" onClick={() => editVision({ rec: v })} title={`${v.title}, ${fmtDate(v.date)}`} className={cx('absolute w-[142px] rounded-lg border bg-raised px-2.5 py-1.5 text-left text-[13px] leading-tight transition-colors hover:border-gold', v.done ? 'border-good/50' : 'border-[#423d35]', up ? 'bottom-full' : 'top-full', p > 88 ? '-right-px' : '-left-px')}><span className="line-clamp-2">{v.title}</span><span className="text-mute">{fmtDate(v.date)}</span></button>
+                  <button type="button" onClick={() => editVision({ rec: v })} title={`${v.title}, ${fmtDate(v.date)}`} className={cx('absolute w-[142px] rounded-lg border bg-raised px-2.5 py-1.5 text-left text-[13px] leading-tight transition-colors hover:border-gold', v.done ? 'border-good/50' : 'border-rule', up ? 'bottom-full' : 'top-full', p > 88 ? '-right-px' : '-left-px')}><span className="line-clamp-2">{v.title}</span><span className="text-mute">{fmtDate(v.date)}</span></button>
                 </div>
               );
             })}

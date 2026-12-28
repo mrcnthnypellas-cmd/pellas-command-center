@@ -132,3 +132,18 @@ describe('metrics', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 });
+
+describe('themes', () => {
+  it('belongs to one account and survives clearing or reloading records', () => {
+    signIn('subscriber');
+    s().patch(() => ({ theme: 'blush' }));
+    s().clearWorkspace();
+    expect(s().ws?.theme).toBe('blush');
+    s().loadSample();
+    expect(s().ws?.theme).toBe('blush');
+    signIn('admin');
+    expect(s().ws?.theme).toBe('gold');
+    signIn('subscriber');
+    expect(s().ws?.theme).toBe('blush');
+  });
+});

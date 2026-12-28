@@ -120,7 +120,7 @@ export const AdminActivity = () => {
 };
 
 const Switch = ({ on, label, help, set }: { on: boolean; label: string; help: string; set: (v: boolean) => void }) => (
-  <button type="button" role="switch" aria-checked={on} onClick={() => { set(!on); toast('Setting saved'); }} className="flex w-full items-center gap-4 py-3 text-left"><span className="flex-1">{label}<span className="block text-sm text-mute">{help}</span></span><span className={cx('h-7 w-12 flex-none rounded-full border p-[3px] transition-colors', on ? 'border-gold bg-gold' : 'border-edge')}><i className={cx('block h-5 w-5 rounded-full transition-transform', on ? 'translate-x-5 bg-[#1a1408]' : 'bg-edge')} /></span></button>
+  <button type="button" role="switch" aria-checked={on} onClick={() => { set(!on); toast('Setting saved'); }} className="flex w-full items-center gap-4 py-3 text-left"><span className="flex-1">{label}<span className="block text-sm text-mute">{help}</span></span><span className={cx('h-7 w-12 flex-none rounded-full border p-[3px] transition-colors', on ? 'border-gold bg-gold' : 'border-edge')}><i className={cx('block h-5 w-5 rounded-full transition-transform', on ? 'translate-x-5 bg-ongold' : 'bg-edge')} /></span></button>
 );
 
 export const AdminPlatform = () => {

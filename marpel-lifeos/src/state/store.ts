@@ -231,11 +231,11 @@ export const useStore = create<State>((set, get) => {
     },
     loadSample() {
       const u = me();
-      if (u) setWs(buildSample(u.id, u.role === 'admin' ? 'owner' : 'subscriber'));
+      if (u) setWs({ ...buildSample(u.id, u.role === 'admin' ? 'owner' : 'subscriber'), theme: get().ws?.theme ?? 'gold' });
     },
     clearWorkspace() {
       const u = me();
-      if (u) setWs({ ...emptyWorkspace(u.id), currency: get().ws?.currency ?? 'PHP' });
+      if (u) setWs({ ...emptyWorkspace(u.id), currency: get().ws?.currency ?? 'PHP', theme: get().ws?.theme ?? 'gold' });
     },
     importWorkspace(raw) {
       const u = me();

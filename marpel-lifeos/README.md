@@ -31,6 +31,10 @@ npm run dev        # http://localhost:5173
 
 The sign-in page has a button for each. Sample users in the admin list also use `User@2026`; try `grace@example.com` (suspended), `paolo@example.com` (inactive) or `daniel@example.com` (four modules only).
 
+## Themes
+
+Preferences offers four: Black & Gold (default), Rose Gold, Blush and Lavender. The choice belongs to one account and is saved with its workspace. Colours live in `src/themes.css`; the list is in `src/data/themes.ts`.
+
 ## Test it
 
 1. **Accounts.** Sign in with a wrong password, then as each role. Register a new account. Use "Forgot password?"; the code appears on screen.

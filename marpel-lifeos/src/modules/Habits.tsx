@@ -13,7 +13,7 @@ const Cell = ({ h, d, small }: { h: Habit; d: string; small?: boolean }) => {
   const due = h.days.includes(weekday(d)), on = !!h.log[d], future = d > today();
   return (
     <button type="button" disabled={future} aria-pressed={on} aria-label={`${h.name}, ${fmtLong(d)}, ${on ? 'kept' : due ? 'not kept' : 'rest day'}`} title={fmtLong(d)} onClick={() => tickHabit(h.id, d)}
-      className={cx('mx-auto grid place-items-center rounded-md border transition-colors disabled:opacity-30', small ? 'h-6 w-6' : 'h-10 w-10', on ? 'border-gold bg-gold text-[#1a1408]' : due ? 'border-edge hover:border-champagne' : 'border-transparent bg-raised hover:border-edge')}>
+      className={cx('mx-auto grid place-items-center rounded-md border transition-colors disabled:opacity-30', small ? 'h-6 w-6' : 'h-10 w-10', on ? 'border-gold bg-gold text-ongold' : due ? 'border-edge hover:border-champagne' : 'border-transparent bg-raised hover:border-edge')}>
       {on && <CheckCircle2 size={small ? 13 : 18} strokeWidth={2.4} />}
     </button>
   );

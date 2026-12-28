@@ -49,7 +49,7 @@ export const Coach = () => {
           )}
           <div role="log" aria-live="polite" className="space-y-6">
             {ws.coach.map((m) => m.from === 'user' ? (
-              <p key={m.id} className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-[#3a3120] px-4 py-2.5 break-words">{m.text}</p>
+              <p key={m.id} className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-event px-4 py-2.5 break-words">{m.text}</p>
             ) : (
               <div key={m.id} className="flex gap-3.5"><Mark size={32} /><div className="flex-1 space-y-3.5 pt-0.5">
                 <p>{m.text}</p>

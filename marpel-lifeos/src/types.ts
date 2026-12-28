@@ -262,6 +262,7 @@ export interface Workspace {
   readNotifications: string[];
   dismissedNotifications: string[];
   currency: string;
+  theme: string;
 }
 
 /** Workspace fields that hold arrays of id-bearing records. */

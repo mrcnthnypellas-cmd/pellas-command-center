@@ -6,7 +6,7 @@ import { Button, IconButton, Panel } from './ui';
 
 export interface CalItem { id: string; date: string; title: string; tone?: 'gold' | 'bad' | 'done' | 'ghost' | 'line'; onClick?: () => void }
 const tone = {
-  gold: 'bg-gold/20 text-champagne', bad: 'bg-bad/20 text-[#f3b5a6]', done: 'text-mute line-through', ghost: 'text-mute border border-dashed border-line', line: 'border border-gold/50 text-champagne',
+  gold: 'bg-gold/20 text-champagne', bad: 'bg-bad/20 text-badink', done: 'text-mute line-through', ghost: 'text-mute border border-dashed border-line', line: 'border border-gold/50 text-champagne',
 };
 
 /** Month grid. On phones the cells show markers and the chosen day is listed underneath. */
@@ -27,7 +27,7 @@ export const MonthCalendar = ({ items, onAdd, day }: { items: CalItem[]; onAdd?:
             return (
               <button key={d} type="button" onClick={() => setSel(d)} onDoubleClick={() => onAdd?.(d)} aria-pressed={sel === d} aria-label={`${fmtLong(d)}, ${its.length} items`}
                 className={cx('flex min-h-14 flex-col gap-1 border-t border-line p-1 text-left align-top transition-colors sm:min-h-[104px] sm:p-1.5', sel === d ? 'bg-gold/10' : 'hover:bg-raised', monthKey(d) !== m && 'opacity-40')}>
-                <span className={cx('grid h-6 w-6 place-items-center rounded-full text-sm max-sm:mx-auto', d === now && 'bg-gold font-bold text-[#1a1408]')}>{+d.slice(8)}</span>
+                <span className={cx('grid h-6 w-6 place-items-center rounded-full text-sm max-sm:mx-auto', d === now && 'bg-gold font-bold text-ongold')}>{+d.slice(8)}</span>
                 <span className="hidden w-full flex-col gap-1 sm:flex">{its.slice(0, 3).map((i) => <span key={i.id} className={cx('block w-full truncate rounded px-1.5 text-[13px] leading-[19px]', tone[i.tone ?? 'gold'])}>{i.title}</span>)}{its.length > 3 && <span className="px-1.5 text-[13px] text-mute">{its.length - 3} more</span>}</span>
                 <span className="flex justify-center gap-1 sm:hidden">{its.slice(0, 3).map((i) => <i key={i.id} className={cx('h-1.5 w-1.5 rounded-full', i.tone === 'bad' ? 'bg-bad' : i.tone === 'done' || i.tone === 'ghost' ? 'bg-edge' : 'bg-gold')} />)}</span>
               </button>

@@ -27,7 +27,7 @@ const Day = () => {
   const h = Math.floor(now / 60);
   const planner = hasModule(me, 'planner');
   return (
-    <section className="panel grid items-center gap-x-8 gap-y-5 overflow-hidden bg-[radial-gradient(70%_120%_at_22%_40%,#262016,#151412_72%)] p-5 md:p-7 xl:grid-cols-[minmax(0,410px)_1fr]">
+    <section className="panel grid items-center gap-x-8 gap-y-5 overflow-hidden bg-[radial-gradient(70%_120%_at_22%_40%,var(--color-glow),var(--color-panel)_72%)] p-5 md:p-7 xl:grid-cols-[minmax(0,410px)_1fr]">
       <Dial tasks={planner ? mine : []} now={now} onPick={(t) => editTask({ rec: t })}>
         <span className="font-display text-[36px] leading-none sm:text-[42px]">{fmtTime(fromMinutes(now)).replace(/ .M/, '')}</span>
         <span className="mt-2 text-sm leading-snug text-soft">{!planner ? '' : next ? <>Next at {fmtTime(next.startTime)}<br /><span className="line-clamp-2 text-champagne">{next.title}</span></> : 'No more blocks today'}</span>

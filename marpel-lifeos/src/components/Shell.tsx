@@ -76,7 +76,7 @@ const QuickAddMenu = ({ mobile }: { mobile?: boolean }) => {
         <Plus size={mobile ? 24 : 18} />{!mobile && <span className="max-sm:hidden">Add</span>}
       </button>
       {open && (
-        <div className={cx('enter absolute z-40 w-48 rounded-xl border border-[#423d35] bg-raised p-1.5 shadow-2xl shadow-black', mobile ? 'bottom-16 left-1/2 -translate-x-1/2' : 'top-12 right-0')}>
+        <div className={cx('enter absolute z-40 w-48 rounded-xl border border-rule bg-raised p-1.5 shadow-2xl shadow-black', mobile ? 'bottom-16 left-1/2 -translate-x-1/2' : 'top-12 right-0')}>
           {QUICK.filter((q) => hasModule(me, q.module)).map((q) => (
             <button key={q.label} type="button" onClick={() => { setOpen(false); q.run(); }} className="block min-h-11 w-full rounded-lg px-3 text-left hover:bg-gold/12 hover:text-champagne">{q.label}</button>
           ))}
@@ -157,19 +157,19 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   );
   return (
     <div className="flex h-full">
-      <aside className="hidden w-[76px] flex-none flex-col border-r border-line bg-[#100f0d] md:flex lg:w-[248px]">
+      <aside className="hidden w-[76px] flex-none flex-col border-r border-line bg-nav md:flex lg:w-[248px]">
         <a href="#dashboard" className="flex h-[72px] flex-none items-center px-5 max-lg:justify-center max-lg:px-0" aria-label="MARPEL LIFEOS dashboard"><span className="lg:hidden"><Mark size={36} /></span><span className="hidden lg:block"><Wordmark /></span></a>
         <div className="flex-1 overflow-y-auto px-3 pt-2 pb-6 [scrollbar-width:none]"><NavList rail /></div>
       </aside>
       <div className="flex flex-1 flex-col">
-        <header className="flex h-[calc(64px+env(safe-area-inset-top))] flex-none items-center gap-2 border-b border-line bg-[#100f0d] pt-[env(safe-area-inset-top)] pr-[max(12px,env(safe-area-inset-right))] pl-[max(16px,env(safe-area-inset-left))] md:h-[72px] md:px-6">
+        <header className="flex h-[calc(64px+env(safe-area-inset-top))] flex-none items-center gap-2 border-b border-line bg-nav pt-[env(safe-area-inset-top)] pr-[max(12px,env(safe-area-inset-right))] pl-[max(16px,env(safe-area-inset-left))] md:h-[72px] md:px-6">
           <a href="#dashboard" className="md:hidden" aria-label="MARPEL LIFEOS dashboard"><Mark size={36} /></a>
           <button type="button" onClick={() => useUi.setState({ palette: true })} className="ml-1 flex h-11 max-w-md flex-1 items-center gap-3 rounded-[9px] border border-line bg-panel px-3.5 text-left text-mute transition-colors hover:border-edge md:ml-0">
             <Search size={17} /><span className="flex-1 truncate">Search</span><kbd className="hidden font-sans text-[13px] lg:block">Ctrl K</kbd>
           </button>
           <span className="flex-1 max-md:hidden" />
           <span className="max-md:hidden"><QuickAddMenu /></span>
-          <a href="#notifications" className="icon-btn relative" aria-label={`Notifications, ${unread} unread`} title="Notifications"><Bell size={20} />{unread > 0 && <span className="absolute top-0.5 right-0 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-gold px-1 text-[12px] font-bold text-[#1a1408]">{unread}</span>}</a>
+          <a href="#notifications" className="icon-btn relative" aria-label={`Notifications, ${unread} unread`} title="Notifications"><Bell size={20} />{unread > 0 && <span className="absolute top-0.5 right-0 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-gold px-1 text-[12px] font-bold text-ongold">{unread}</span>}</a>
           <a href="#profile" className="flex items-center gap-2.5 rounded-full lg:pr-1" aria-label="Your profile" title={me.name}><Avatar name={me.name} /></a>
           <span className="max-md:hidden"><IconButton icon={LogOut} label="Sign out" onClick={signOut} /></span>
         </header>
@@ -181,7 +181,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
           <div key={page + id}>{children}</div>
           </div>
         </main>
-        <nav aria-label="Quick navigation" className="fixed inset-x-0 bottom-0 z-30 flex h-[calc(68px+env(safe-area-inset-bottom))] border-t border-line bg-[#100f0d] pb-[env(safe-area-inset-bottom)] md:hidden">
+        <nav aria-label="Quick navigation" className="fixed inset-x-0 bottom-0 z-30 flex h-[calc(68px+env(safe-area-inset-bottom))] border-t border-line bg-nav pb-[env(safe-area-inset-bottom)] md:hidden">
           {t1 && <TabLink i={t1} />}{t2 && <TabLink i={t2} />}
           <div className="grid flex-1 place-items-center"><QuickAddMenu mobile /></div>
           {t3 && <TabLink i={t3} />}

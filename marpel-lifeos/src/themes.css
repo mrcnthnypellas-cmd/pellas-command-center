@@ -1,0 +1,137 @@
+/* Each theme restates the colour tokens in styles.css. Black & Gold is the default there. */
+[data-theme='rose'] {
+  color-scheme: dark;
+  --color-base: #0f0b0c;
+  --color-panel: #1a1415;
+  --color-raised: #241c1e;
+  --color-line: #33282b;
+  --color-edge: #7d666b;
+  --color-ink: #f7ecec;
+  --color-soft: #d3bfc1;
+  --color-mute: #a99396;
+  --color-gold: #d9929b;
+  --color-champagne: #f4cfd0;
+  --color-good: #7fb894;
+  --color-warn: #e0a84e;
+  --color-bad: #ee8068;
+  --color-s1: #c9708a;
+  --color-s2: #4a8ec4;
+  --color-s3: #c07a2c;
+  --color-s4: #2f9e86;
+  --color-s5: #9079d1;
+  --color-nav: #140f10;
+  --color-well: #130e0f;
+  --color-rule: #4b3b3f;
+  --color-ongold: #2a1216;
+  --color-glow: #33212a;
+  --color-doneb: #7d8f7c;
+  --color-badink: #f8bcae;
+  --color-sheen1: #f9dfdd;
+  --color-sheen2: #dc9c9f;
+  --color-sheen3: #b76e79;
+  --color-face1: #2f2326;
+  --color-face2: #1a1315;
+  --color-face3: #110c0d;
+  --color-night: #0b0708;
+  --color-bezel1: #f6d5d3;
+  --color-bezel2: #8a4d58;
+  --color-dialdone: #69454c;
+  --color-dialevent: #f9dfdd;
+  --color-hand: #fff1ef;
+}
+[data-theme='blush'] {
+  color-scheme: light;
+  --color-base: #fbf4f2;
+  --color-panel: #fffdfc;
+  --color-raised: #f8ebe9;
+  --color-line: #efdcd9;
+  --color-edge: #a5828a;
+  --color-ink: #3a2429;
+  --color-soft: #664a50;
+  --color-mute: #755a60;
+  --color-gold: #a34d63;
+  --color-champagne: #8e3f55;
+  --color-good: #2f7350;
+  --color-warn: #8a5a0c;
+  --color-bad: #b23a2a;
+  --color-s1: #c2607c;
+  --color-s2: #2f78b0;
+  --color-s3: #b8741a;
+  --color-s4: #1f8a72;
+  --color-s5: #7a62c0;
+  --color-nav: #fdf8f6;
+  --color-well: #ffffff;
+  --color-rule: #dcc0c0;
+  --color-ongold: #ffffff;
+  --color-glow: #f8dfe0;
+  --color-doneb: #8fae95;
+  --color-badink: #97291c;
+  --color-sheen1: #ae5a70;
+  --color-sheen2: #ab546b;
+  --color-sheen3: #954359;
+  --color-face1: #ffffff;
+  --color-face2: #fdf3f1;
+  --color-face3: #f6e2e0;
+  --color-night: #f1d8d8;
+  --color-bezel1: #e3a9a8;
+  --color-bezel2: #a85f6e;
+  --color-dialdone: #dcb9bd;
+  --color-dialevent: #7a3148;
+  --color-hand: #3a2429;
+  --color-black: #3a242940; /* softer shadows on light surfaces */
+}
+[data-theme='lavender'] {
+  color-scheme: light;
+  --color-base: #f5f3fa;
+  --color-panel: #fefdff;
+  --color-raised: #ece8f5;
+  --color-line: #dfd9ec;
+  --color-edge: #8d84a6;
+  --color-ink: #2a2438;
+  --color-soft: #524a66;
+  --color-mute: #645b7a;
+  --color-gold: #6f57a6;
+  --color-champagne: #5a4391;
+  --color-good: #2a694a;
+  --color-warn: #85590f;
+  --color-bad: #b23a3a;
+  --color-s1: #7d62c4;
+  --color-s2: #1f8a72;
+  --color-s3: #c0552f;
+  --color-s4: #2f78b0;
+  --color-s5: #b8741a;
+  --color-nav: #faf8fd;
+  --color-well: #ffffff;
+  --color-rule: #c9c0dc;
+  --color-ongold: #ffffff;
+  --color-glow: #e6dff5;
+  --color-doneb: #8fae9d;
+  --color-badink: #97292c;
+  --color-sheen1: #7e66b5;
+  --color-sheen2: #765dae;
+  --color-sheen3: #644b9b;
+  --color-face1: #ffffff;
+  --color-face2: #f7f5fc;
+  --color-face3: #e8e3f3;
+  --color-night: #ded7ee;
+  --color-bezel1: #cfcbdc;
+  --color-bezel2: #857e9c;
+  --color-dialdone: #c6bcdd;
+  --color-dialevent: #4a357d;
+  --color-hand: #2a2438;
+  --color-black: #2a243840; /* softer shadows on light surfaces */
+}
+[data-theme='rose'], [data-theme='blush'], [data-theme='lavender'] {
+  --color-chip: color-mix(in srgb, var(--color-gold) 22%, var(--color-panel));
+  --color-block: color-mix(in srgb, var(--color-gold) 13%, var(--color-panel));
+  --color-block2: color-mix(in srgb, var(--color-gold) 19%, var(--color-panel));
+  --color-event: color-mix(in srgb, var(--color-gold) 24%, var(--color-panel));
+  --color-event2: color-mix(in srgb, var(--color-gold) 31%, var(--color-panel));
+  --color-crit: color-mix(in srgb, var(--color-bad) 16%, var(--color-panel));
+  --color-crit2: color-mix(in srgb, var(--color-bad) 23%, var(--color-panel));
+  --color-todaycol: color-mix(in srgb, var(--color-gold) 6%, var(--color-panel));
+}
+[data-theme='blush'] dialog::backdrop, [data-theme='lavender'] dialog::backdrop { background: #2a203099; }
+[data-theme='rose'] select.field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23d9929b' stroke-width='1.6'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E"); }
+[data-theme='blush'] select.field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23a34d63' stroke-width='1.6'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E"); }
+[data-theme='lavender'] select.field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%236f57a6' stroke-width='1.6'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E"); }

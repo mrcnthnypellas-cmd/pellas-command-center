@@ -17,7 +17,7 @@ export const emptyWorkspace = (ownerId: string): Workspace => ({
   savingsGoals: [], assets: [], budgets: [], openingCash: 0, notes: [], exercises: [], sleep: [], dayActivities: [],
   water: {}, routines: [], wellness: { water: 8, sleepHours: 7.5, exerciseMinutes: 150, steps: 8000 }, reviews: [],
   visionStatements: { 1: '', 3: '', 5: '' }, visionItems: [], coach: [], widgets: DEFAULT_WIDGETS,
-  readNotifications: [], dismissedNotifications: [], currency: 'PHP',
+  readNotifications: [], dismissedNotifications: [], currency: 'PHP', theme: 'gold',
 });
 
 type Persona = 'owner' | 'subscriber';

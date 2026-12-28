@@ -10,7 +10,7 @@ export const Mark = ({ size = 34 }: { size?: number }) => {
   <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" className="flex-none">
     <defs>
       <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#f6e8c8" /><stop offset=".55" stopColor="#cfa95f" /><stop offset="1" stopColor="#96702c" />
+        <stop offset="0" stopColor="var(--color-sheen1)" /><stop offset=".55" stopColor="var(--color-sheen2)" /><stop offset="1" stopColor="var(--color-sheen3)" />
       </linearGradient>
     </defs>
     <circle cx="24" cy="24" r="22" fill="none" stroke={paint} strokeWidth="1.6" />
@@ -68,19 +68,19 @@ export const EditDelete = ({ name, onEdit, onDelete }: { name: string; onEdit: (
 
 export const Tick = ({ on, label, onClick, size = 24 }: { on: boolean; label: string; onClick: () => void; size?: number }) => (
   <button type="button" role="checkbox" aria-checked={on} aria-label={label} onClick={onClick} className="grid h-10 w-10 flex-none place-items-center -mx-1.5">
-    <span style={{ width: size, height: size }} className={cx('grid place-items-center rounded-full border-[1.5px] transition-colors', on ? 'border-gold bg-gold text-[#1a1408]' : 'border-edge hover:border-champagne')}>
+    <span style={{ width: size, height: size }} className={cx('grid place-items-center rounded-full border-[1.5px] transition-colors', on ? 'border-gold bg-gold text-ongold' : 'border-edge hover:border-champagne')}>
       {on && <Check size={size * 0.62} strokeWidth={3} />}
     </span>
   </button>
 );
 
 export const Bar = ({ value, color = 'var(--color-gold)', label, thick }: { value: number; color?: string; label?: string; thick?: boolean }) => (
-  <div role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100} aria-label={label ?? 'Progress'} className={cx('w-full overflow-hidden rounded-full bg-[#2c2925]', thick ? 'h-2.5' : 'h-1.5')}>
+  <div role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100} aria-label={label ?? 'Progress'} className={cx('w-full overflow-hidden rounded-full bg-line', thick ? 'h-2.5' : 'h-1.5')}>
     <div className="grow-x h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, value))}%`, background: color }} />
   </div>
 );
 
-const tones = { neutral: 'text-soft border-[#423d35]', gold: 'text-champagne border-gold/50', good: 'text-good border-good/40', warn: 'text-warn border-warn/40', bad: 'text-bad border-bad/45' };
+const tones = { neutral: 'text-soft border-rule', gold: 'text-champagne border-gold/50', good: 'text-good border-good/40', warn: 'text-warn border-warn/40', bad: 'text-bad border-bad/45' };
 export type Tone = keyof typeof tones;
 export const Tag = ({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) => (
   <span className={cx('inline-flex flex-none items-center gap-1 rounded-full border px-2.5 py-0.5 text-[13px] leading-5 whitespace-nowrap', tones[tone])}>{children}</span>
@@ -102,7 +102,7 @@ export function Tabs<T extends string>({ value, onChange, options, label }: { va
     <div role="tablist" aria-label={label} className="scroll-x flex w-fit max-w-full gap-1 rounded-[10px] border border-line bg-panel p-1">
       {options.map((o) => (
         <button key={o.value} type="button" role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)}
-          className={cx('flex min-h-9 flex-none items-center gap-2 rounded-[7px] px-3.5 text-sm transition-colors', value === o.value ? 'bg-[#34302a] font-semibold text-champagne' : 'text-soft hover:text-ink')}>
+          className={cx('flex min-h-9 flex-none items-center gap-2 rounded-[7px] px-3.5 text-sm transition-colors', value === o.value ? 'bg-chip font-semibold text-champagne' : 'text-soft hover:text-ink')}>
           {o.icon && <o.icon size={16} />}{o.label}
         </button>
       ))}
@@ -139,7 +139,7 @@ export const Figures = ({ items }: { items: { label: string; value: ReactNode; n
 );
 
 export const Avatar = ({ name, size = 36 }: { name: string; size?: number }) => (
-  <span aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.38 }} className="grid flex-none place-items-center rounded-full border border-gold/60 bg-[#29241a] font-semibold text-champagne">
+  <span aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.38 }} className="grid flex-none place-items-center rounded-full border border-gold/60 bg-block font-semibold text-champagne">
     {name.split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase()}
   </span>
 );

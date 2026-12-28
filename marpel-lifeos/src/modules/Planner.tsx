@@ -51,7 +51,7 @@ const DayGrid = ({ date, tasks }: { date: string; tasks: Task[] }) => {
         {cols.map(({ t, a, b, col, of }) => (
           <button key={t.id} type="button" draggable onDragStart={(e) => e.dataTransfer.setData('text/task', t.id)} onClick={() => editTask({ rec: t })}
             className={cx('pointer-events-auto absolute overflow-hidden rounded-lg border px-3 text-left leading-tight transition-colors', b - a >= 50 ? 'py-1.5' : 'flex items-center gap-2',
-              t.stage === 'done' ? 'border-line bg-[#1b1916] text-mute line-through' : t.priority === 'critical' ? 'border-bad/60 bg-[#38211b] hover:bg-[#432720]' : t.kind === 'event' ? 'border-champagne/70 bg-[#3a3323] hover:bg-[#463d2a]' : 'border-gold/45 bg-[#2a2418] hover:bg-[#352d1d]')}
+              t.stage === 'done' ? 'border-line bg-raised text-mute line-through' : t.priority === 'critical' ? 'border-bad/60 bg-crit hover:bg-crit2' : t.kind === 'event' ? 'border-champagne/70 bg-event hover:bg-event2' : 'border-gold/45 bg-block hover:bg-block2')}
             style={{ top: y(a) + 1, height: ((b - a) / 60) * HOUR - 3, left: `${(col / of) * 100}%`, width: `calc(${100 / of}% - 4px)` }}>
             <span className="block truncate text-sm font-medium">{t.title}</span>
             <span className="block truncate text-[13px] opacity-75">{fmtTime(t.startTime)} to {fmtTime(fromMinutes(b))}</span>
@@ -100,7 +100,7 @@ const WeekView = () => {
           const ts = ws.tasks.filter((t) => t.dueDate === d).sort((a, b) => (a.startTime || '99').localeCompare(b.startTime || '99'));
           const ghosts = ws.tasks.filter((t) => projectsOnto(t, d));
           return (
-            <div key={d} className={cx('bg-panel p-2 md:min-h-[420px]', d === T && 'bg-[#1d1913]')} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { const id = e.dataTransfer.getData('text/task'); if (id) move(id, d); }}>
+            <div key={d} className={cx('bg-panel p-2 md:min-h-[420px]', d === T && 'bg-todaycol')} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { const id = e.dataTransfer.getData('text/task'); if (id) move(id, d); }}>
               <div className="mb-2 flex items-center justify-between px-1"><span className={cx('text-sm', d === T ? 'font-semibold text-champagne' : 'text-soft')}>{fmtWeekday(d)} {+d.slice(8)}</span><button type="button" aria-label={`Add on ${fmtDay(d)}`} onClick={() => editTask({ preset: { dueDate: d } })} className="grid h-9 w-9 place-items-center rounded-lg text-lg text-mute hover:bg-raised hover:text-champagne">+</button></div>
               <div className="space-y-1.5">
                 {ts.map((t) => <button key={t.id} type="button" draggable onDragStart={(e) => e.dataTransfer.setData('text/task', t.id)} onClick={() => editTask({ rec: t })} className={cx('block w-full rounded-lg border px-2.5 py-2 text-left text-sm leading-snug', t.stage === 'done' ? 'border-line text-mute line-through' : isOverdue(t) || t.priority === 'critical' ? 'border-bad/50 bg-bad/10' : 'border-gold/35 bg-gold/8')}>{t.startTime && <span className="block text-[13px] text-mute">{fmtTime(t.startTime)}</span>}{t.title}</button>)}

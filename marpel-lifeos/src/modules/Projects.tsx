@@ -26,7 +26,7 @@ function Board<S extends string>({ columns, cards, onMove, label }: { label: str
         {columns.map((c) => {
           const own = cards.filter((x) => x.col === c.value);
           return (
-            <section key={c.value} className={cx('snap-center rounded-xl border bg-[#100f0d] p-2.5 transition-colors', over === c.value ? 'border-gold' : 'border-line')}
+            <section key={c.value} className={cx('snap-center rounded-xl border bg-nav p-2.5 transition-colors', over === c.value ? 'border-gold' : 'border-line')}
               onDragOver={(e) => { e.preventDefault(); setOver(c.value); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(''); }}
               onDrop={(e) => { e.preventDefault(); setOver(''); const id = e.dataTransfer.getData('text/card'); if (id) onMove(id, c.value); }}>
               <h3 className="flex justify-between px-1.5 pt-1 pb-2.5 text-sm font-semibold">{c.label}<span className="font-normal text-mute">{own.length}</span></h3>
@@ -68,8 +68,8 @@ const Timeline = ({ ps }: { ps: Project[] }) => {
             return (
               <div key={p.id} className="relative h-[68px]">
                 <a href={'#project--' + p.id} className="absolute top-1 text-sm whitespace-nowrap hover:text-champagne" style={a > 60 ? { right: `${100 - a - w}%` } : { left: `${a}%` }}>{p.name} <span className={late(p) ? 'text-bad' : 'text-mute'}>{v}%, due {fmtDay(p.deadline)}</span></a>
-                <div className="absolute top-8 h-5 overflow-hidden rounded-md bg-[#3a342a]" style={{ left: `${a}%`, width: `${w}%` }}><div className="h-full" style={{ width: `${v}%`, background: p.status === 'completed' ? '#6f7f67' : 'linear-gradient(90deg,#96702c,#d6b36c)' }} /></div>
-                {p.milestones.filter((m) => m.date && m.date >= from && m.date < to).map((m) => <i key={m.id} title={`${m.title}, ${fmtDay(m.date!)}`} className={cx('absolute top-[35px] z-10 h-3.5 w-3.5 -translate-x-1/2 rotate-45 border-2 border-panel', m.done ? 'bg-champagne' : 'bg-[#8d8373]')} style={{ left: `${x(m.date!)}%` }} />)}
+                <div className="absolute top-8 h-5 overflow-hidden rounded-md bg-chip" style={{ left: `${a}%`, width: `${w}%` }}><div className="h-full" style={{ width: `${v}%`, background: p.status === 'completed' ? 'var(--color-doneb)' : 'linear-gradient(90deg,var(--color-sheen3),var(--color-gold))' }} /></div>
+                {p.milestones.filter((m) => m.date && m.date >= from && m.date < to).map((m) => <i key={m.id} title={`${m.title}, ${fmtDay(m.date!)}`} className={cx('absolute top-[35px] z-10 h-3.5 w-3.5 -translate-x-1/2 rotate-45 border-2 border-panel', m.done ? 'bg-champagne' : 'bg-edge')} style={{ left: `${x(m.date!)}%` }} />)}
               </div>
             );
           })}

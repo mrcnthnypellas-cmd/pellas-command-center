@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { AlarmClock, Bell, CalendarDays, CheckCircle2, Lock, Target, TriangleAlert, Wallet, Workflow, X } from 'lucide-react';
+import { AlarmClock, Bell, CalendarDays, Check, CheckCircle2, Lock, Target, TriangleAlert, Wallet, Workflow, X } from 'lucide-react';
 import { CURRENCIES, cx, plural } from '@/lib/util';
 import { fmtDate, fmtStamp, stampDay } from '@/lib/dates';
 import { buildNotices, type NoticeKind } from '@/lib/notifications';
 import { FUTURE_PLANS } from '@/future/subscription';
+import { THEMES } from '@/data/themes';
 import { MODULE_LABEL } from '@/nav';
 import { MODULES } from '@/types';
 import { passwordProblem } from '@/services/auth';
@@ -66,6 +67,21 @@ export const Preferences = () => {
   return (
     <Page title="Preferences">
       <div className="grid items-start gap-5 lg:grid-cols-2">
+        <Panel title="Theme" className="lg:col-span-2">
+          <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {THEMES.map((t) => {
+              const on = t.value === ws.theme;
+              return (
+                <button key={t.value} type="button" role="radio" aria-checked={on} onClick={() => store().patch(() => ({ theme: t.value }))}
+                  className={cx('flex flex-col overflow-hidden rounded-xl border text-left transition-colors', on ? 'border-gold ring-1 ring-gold' : 'border-rule hover:border-gold')}>
+                  <span aria-hidden="true" className="flex h-14 w-full flex-none">{t.swatch.map((c) => <i key={c} className="flex-1" style={{ background: c }} />)}</span>
+                  <span className="flex w-full items-center gap-2 px-3 py-2.5"><span className="flex-1"><span className="block font-semibold">{t.label}</span><span className="block text-sm text-mute">{t.note}</span></span>{on && <Check size={18} className="flex-none text-gold" />}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-3 text-sm text-mute">Only your account changes. Your records stay the same.</p>
+        </Panel>
         <Panel title="Regional"><label htmlFor="cur" className="mb-1.5 block text-sm text-soft">Currency shown</label><select id="cur" className="field" value={ws.currency} onChange={(e) => store().patch(() => ({ currency: e.target.value }))}>{CURRENCIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select><p className="mt-2 text-sm text-mute">Changes the symbol only. Amounts are not converted.</p></Panel>
         <Panel title="Backup"><p className="mb-4 text-soft">Your records live in this browser only. Keep a copy, or move them to another device.</p><div className="flex flex-wrap gap-2"><Button onClick={copy}>Copy backup</Button>{!embedded && <Button onClick={download}>Download backup</Button>}<Button onClick={restore}>Restore</Button></div></Panel>
         <Panel title="Sample records"><p className="mb-4 text-soft">Replace your workspace with a fresh sample, or clear it to start with your own records.</p><div className="flex flex-wrap gap-2"><Button onClick={async () => { if (await askConfirm('Load sample records?', 'Everything in your current workspace is replaced. Copy a backup first if you need it.', 'Replace with sample')) { store().loadSample(); toast('Sample records loaded'); } }}>Load sample records</Button><Button kind="bad" onClick={async () => { if (await askConfirm('Clear your whole workspace?', 'Goals, tasks, finances, notes and everything else are removed. This cannot be undone.', 'Clear everything')) { store().clearWorkspace(); toast('Workspace cleared'); } }}>Clear workspace</Button></div></Panel>
