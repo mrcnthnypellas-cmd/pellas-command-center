@@ -1,0 +1,271 @@
+/** Domain model. Every private record lives inside one user's Workspace. */
+
+export type Role = 'admin' | 'subscriber';
+export type AccountStatus = 'active' | 'inactive' | 'suspended';
+
+export const MODULES = [
+  'dashboard', 'planner', 'goals', 'habits', 'health', 'reviews', 'vision',
+  'business', 'projects', 'finance', 'vault', 'coach',
+] as const;
+export type ModuleId = (typeof MODULES)[number];
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  /** Obfuscated, NOT secure. See services/auth.ts. */
+  passcode: string;
+  role: Role;
+  status: AccountStatus;
+  modules: ModuleId[];
+  phone: string;
+  location: string;
+  headline: string;
+  bio: string;
+  createdAt: string;
+  lastActiveAt: string | null;
+  /** Subscriber's own opt-in: lets an admin see record counts, never contents. */
+  shareUsage: boolean;
+}
+
+export interface ActivityEntry {
+  id: string;
+  at: string;
+  actorId: string;
+  actorName: string;
+  targetName?: string;
+  kind: 'auth' | 'account' | 'permission' | 'settings';
+  message: string;
+}
+
+export interface PlatformSettings {
+  allowRegistration: boolean;
+  requireApproval: boolean;
+  announcement: string;
+  defaultModules: ModuleId[];
+}
+
+export type Priority = 'critical' | 'high' | 'medium' | 'low';
+
+export interface ChecklistItem {
+  id: string;
+  title: string;
+  done: boolean;
+  date?: string;
+}
+
+export type GoalStatus = 'not-started' | 'in-progress' | 'on-hold' | 'completed';
+export interface GoalEvent { date: string; progress: number; note: string }
+export interface Goal {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  targetDate: string;
+  priority: Priority;
+  progress: number;
+  autoProgress: boolean;
+  milestones: ChecklistItem[];
+  steps: ChecklistItem[];
+  status: GoalStatus;
+  notes: string;
+  history: GoalEvent[];
+  createdAt: string;
+  updatedAt: string;
+  completedAt?: string;
+}
+
+export type Stage = 'todo' | 'doing' | 'review' | 'done';
+export type Recurrence = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly';
+export interface Task {
+  id: string;
+  kind: 'task' | 'event';
+  title: string;
+  notes: string;
+  priority: Priority;
+  dueDate: string;
+  startTime: string;
+  duration: number;
+  recurrence: Recurrence;
+  reminder: boolean;
+  stage: Stage;
+  completedAt?: string;
+  goalId: string;
+  projectId: string;
+  businessId: string;
+  assignee: string;
+  createdAt: string;
+}
+
+export interface Habit {
+  id: string;
+  name: string;
+  area: string;
+  /** Weekdays the habit is scheduled for, 0 = Sunday. */
+  days: number[];
+  reminderTime: string;
+  why: string;
+  log: Record<string, true>;
+  createdAt: string;
+}
+
+export interface BusinessDoc { id: string; name: string; kind: string; link: string; date: string }
+export interface MonthResult { id: string; month: string; revenue: number; costs: number }
+export interface Business {
+  id: string;
+  name: string;
+  industry: string;
+  description: string;
+  status: 'operating' | 'planning' | 'paused';
+  founded: string;
+  contact: string;
+  goals: ChecklistItem[];
+  notes: string;
+  documents: BusinessDoc[];
+  team: { id: string; name: string; role: string }[];
+  results: MonthResult[];
+  createdAt: string;
+}
+
+export type ProjectStatus = 'planned' | 'active' | 'on-hold' | 'completed';
+export interface ProjectExpense { id: string; label: string; amount: number; date: string }
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  businessId: string;
+  budget: number;
+  expenses: ProjectExpense[];
+  startDate: string;
+  deadline: string;
+  status: ProjectStatus;
+  priority: Priority;
+  progress: number;
+  autoProgress: boolean;
+  milestones: ChecklistItem[];
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type TxType =
+  | 'income' | 'expense' | 'to-savings' | 'from-savings'
+  | 'debt-payment' | 'collection' | 'borrowed' | 'lent';
+export interface Transaction {
+  id: string;
+  type: TxType;
+  amount: number;
+  category: string;
+  description: string;
+  date: string;
+  /** Debt or receivable this movement settles. */
+  obligationId: string;
+  /** Savings goal this movement funds. */
+  savingsGoalId: string;
+}
+export interface Obligation {
+  id: string;
+  kind: 'payable' | 'receivable';
+  party: string;
+  total: number;
+  openingPaid: number;
+  dueDate: string;
+  notes: string;
+}
+export interface SavingsGoal { id: string; name: string; target: number; opening: number; targetDate: string }
+export interface Asset { id: string; name: string; kind: 'asset' | 'liability'; value: number }
+export interface Budget { id: string; category: string; limit: number }
+
+export interface Note {
+  id: string;
+  title: string;
+  body: string;
+  category: string;
+  tags: string[];
+  favorite: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Exercise { id: string; date: string; activity: string; minutes: number; intensity: 'light' | 'moderate' | 'hard'; notes: string }
+export interface Sleep { id: string; date: string; bedtime: string; wake: string; quality: number }
+export interface DayActivity { id: string; date: string; title: string; steps: number; energy: number; notes: string }
+export interface Routine { id: string; name: string; time: string; steps: ChecklistItem[]; log: Record<string, string[]> }
+export interface WellnessTargets { water: number; sleepHours: number; exerciseMinutes: number; steps: number }
+
+export interface Review {
+  id: string;
+  type: 'weekly' | 'monthly';
+  /** Monday date for weekly, YYYY-MM for monthly. */
+  period: string;
+  answers: Record<string, string>;
+  rating: number;
+  updatedAt: string;
+}
+
+export type Horizon = 1 | 3 | 5;
+export interface VisionItem {
+  id: string;
+  title: string;
+  description: string;
+  area: string;
+  horizon: Horizon;
+  date: string;
+  done: boolean;
+}
+
+export interface CoachAction { id: string; label: string; done?: boolean; run: CoachRun }
+export type CoachRun =
+  | { kind: 'add-tasks'; tasks: { title: string; dueDate: string; startTime?: string; goalId?: string; priority?: Priority }[] }
+  | { kind: 'schedule'; items: { taskId: string; dueDate: string; startTime?: string }[] }
+  | { kind: 'save-note'; title: string; body: string; category: string }
+  | { kind: 'open'; route: string };
+export interface CoachMessage {
+  id: string;
+  from: 'user' | 'coach';
+  text: string;
+  points?: { title: string; detail?: string }[];
+  closing?: string;
+  actions?: CoachAction[];
+  at: string;
+}
+
+export interface WidgetPlacement { id: string; span: 1 | 2 | 3 }
+
+export interface Workspace {
+  version: 1;
+  ownerId: string;
+  goals: Goal[];
+  tasks: Task[];
+  habits: Habit[];
+  businesses: Business[];
+  projects: Project[];
+  transactions: Transaction[];
+  obligations: Obligation[];
+  savingsGoals: SavingsGoal[];
+  assets: Asset[];
+  budgets: Budget[];
+  openingCash: number;
+  notes: Note[];
+  exercises: Exercise[];
+  sleep: Sleep[];
+  dayActivities: DayActivity[];
+  water: Record<string, number>;
+  routines: Routine[];
+  wellness: WellnessTargets;
+  reviews: Review[];
+  visionStatements: Record<Horizon, string>;
+  visionItems: VisionItem[];
+  coach: CoachMessage[];
+  widgets: WidgetPlacement[];
+  readNotifications: string[];
+  dismissedNotifications: string[];
+  currency: string;
+}
+
+/** Workspace fields that hold arrays of id-bearing records. */
+export type Collection = {
+  [K in keyof Workspace]: Workspace[K] extends { id: string }[] ? K : never;
+}[keyof Workspace];
+export type RecordOf<K extends Collection> = Workspace[K] extends (infer R)[] ? R : never;

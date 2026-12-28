@@ -1,0 +1,339 @@
+/** Every create/edit form in the app. Screens call these; the shared dialog renders them. */
+import type {
+  Asset, Budget, Business, Collection, Goal, Habit, Note, Obligation, Project, RecordOf, SavingsGoal, Stage, Task, Transaction, VisionItem, Workspace,
+} from '@/types';
+import {
+  EXPENSE_CATEGORIES, GOAL_CATEGORIES, GOAL_STATUSES, HABIT_AREAS, INCOME_CATEGORIES, NOTE_CATEGORIES, PRIORITIES, PROJECT_CATEGORIES,
+  PROJECT_STATUSES, RECURRENCES, STAGES, TX_TYPES, VISION_AREAS,
+} from '@/data/options';
+import { addDays, fmtDay, today } from '@/lib/dates';
+import { checklistProgress, withProgress } from '@/lib/metrics';
+import { setStage } from '@/lib/tasks';
+import { uid } from '@/lib/util';
+import { store } from '@/state/store';
+import { askConfirm, openForm, toast, useUi, type Field, type Values } from '@/state/ui';
+
+const ws = () => store().ws as Workspace;
+const o = (xs: readonly string[]) => xs.map((x) => ({ value: x, label: x }));
+const none = (label: string, xs: { id: string; name?: string; title?: string }[]) =>
+  [{ value: '', label }, ...xs.map((x) => ({ value: x.id, label: x.name ?? x.title ?? '' }))];
+const known = (id: string, xs: { id: string }[]) => (xs.some((x) => x.id === id) ? id : '');
+
+export const removeRecord = async (col: Collection, id: string, name: string, warn = '') => {
+  if (!(await askConfirm(`Delete “${name}”?`, warn || 'You can undo this for a few seconds afterwards.'))) return false;
+  const list = ws()[col] as { id: string }[];
+  const i = list.findIndex((x) => x.id === id), rec = list[i];
+  if (!rec) return false;
+  store().remove(col, id);
+  useUi.setState({ form: null });
+  toast(`Deleted “${name}”`, () => store().patch((w) => {
+    const next = [...(w[col] as { id: string }[])];
+    next.splice(Math.min(i, next.length), 0, rec);
+    return { [col]: next };
+  }));
+  return true;
+};
+const put = <K extends Collection>(col: K, rec: RecordOf<K>, text: string) => { store().upsert(col, rec); toast(text); };
+type Opts<T> = { rec?: T; preset?: Partial<T> };
+const remover = (col: Collection, rec: { id: string } | undefined, name: string) => (rec ? () => removeRecord(col, rec.id, name) : undefined);
+
+/* ---------- tasks ---------- */
+export const moveTask = (id: string, stage: Stage) => {
+  const before = ws().tasks, t = before.find((x) => x.id === id);
+  if (!t || t.stage === stage) return;
+  store().patch((w) => ({ tasks: setStage(w.tasks, id, stage) }));
+  const next = ws().tasks.find((x) => !before.some((b) => b.id === x.id));
+  if (stage === 'done') toast(next ? `Done. Next one is set for ${fmtDay(next.dueDate)}.` : 'Task completed');
+};
+export const toggleTask = (t: Task) => moveTask(t.id, t.stage === 'done' ? 'todo' : 'done');
+
+export const editTask = ({ rec, preset }: Opts<Task> = {}) => {
+  const w = ws(), kind = rec?.kind ?? preset?.kind ?? 'task';
+  const base: Task = { id: uid(), kind, title: '', notes: '', priority: 'medium', dueDate: today(), startTime: '', duration: 60, recurrence: 'none', reminder: true, stage: 'todo', goalId: '', projectId: '', businessId: '', assignee: '', createdAt: today(), ...preset, ...rec };
+  base.goalId = known(base.goalId, w.goals); base.projectId = known(base.projectId, w.projects); base.businessId = known(base.businessId, w.businesses);
+  const noun = kind === 'event' ? 'event' : 'task';
+  openForm({
+    title: rec ? `Edit ${noun}` : `New ${noun}`, submit: rec ? 'Save changes' : `Add ${noun}`, values: base, onDelete: remover('tasks', rec, base.title),
+    fields: [
+      { name: 'title', label: 'Title', type: 'text', required: true, placeholder: kind === 'event' ? 'Client meeting' : 'What needs to be done?' },
+      { name: 'dueDate', label: kind === 'event' ? 'Date' : 'Due date', type: 'date', half: true, required: true },
+      { name: 'priority', label: 'Priority', type: 'select', options: PRIORITIES, half: true },
+      { name: 'startTime', label: 'Start time', type: 'time', half: true, help: 'Set a time to block it on your day.' },
+      { name: 'duration', label: 'Length in minutes', type: 'number', min: 5, max: 1440, half: true, show: (v) => !!v.startTime },
+      { name: 'recurrence', label: 'Repeats', type: 'select', options: RECURRENCES, half: true },
+      { name: 'stage', label: 'Status', type: 'select', options: STAGES, half: true },
+      { name: 'goalId', label: 'Goal', type: 'select', options: none('No goal', w.goals), half: true },
+      { name: 'projectId', label: 'Project', type: 'select', options: none('No project', w.projects), half: true },
+      { name: 'businessId', label: 'Business', type: 'select', options: none('No business', w.businesses), half: true, show: (v) => !v.projectId },
+      { name: 'assignee', label: 'Assigned to', type: 'text', half: true, placeholder: 'You' },
+      { name: 'notes', label: 'Notes', type: 'textarea' },
+      { name: 'reminder', label: 'Remind me when it is close', type: 'toggle' },
+    ],
+    onSubmit: (v) => {
+      const project = w.projects.find((p) => p.id === v.projectId);
+      const stage = v.stage as Stage, prev = rec?.stage ?? 'todo';
+      const t = { ...base, ...v, duration: v.duration || 60, businessId: project ? project.businessId : v.businessId, stage: prev } as Task;
+      store().patch((x) => {
+        const list = x.tasks.some((y) => y.id === t.id) ? x.tasks.map((y) => (y.id === t.id ? t : y)) : [...x.tasks, t];
+        return { tasks: setStage(list, t.id, stage) };
+      });
+      toast(rec ? 'Changes saved' : `${kind === 'event' ? 'Event' : 'Task'} added`);
+    },
+  });
+};
+
+/* ---------- goals ---------- */
+export const editGoal = ({ rec, preset }: Opts<Goal> = {}) => {
+  const base: Goal = { id: uid(), title: '', description: '', category: 'Personal', targetDate: addDays(today(), 90), priority: 'medium', progress: 0, autoProgress: false, milestones: [], steps: [], status: 'not-started', notes: '', history: [], createdAt: today(), updatedAt: today(), ...preset, ...rec };
+  openForm({
+    title: rec ? 'Edit goal' : 'New goal', submit: rec ? 'Save changes' : 'Add goal', values: base, onDelete: remover('goals', rec, base.title),
+    fields: [
+      { name: 'title', label: 'Goal title', type: 'text', required: true, placeholder: 'What do you want to achieve?' },
+      { name: 'description', label: 'Description', type: 'textarea', placeholder: 'Why it matters, and what done looks like' },
+      { name: 'category', label: 'Category', type: 'select', options: o(GOAL_CATEGORIES), half: true },
+      { name: 'targetDate', label: 'Target date', type: 'date', required: true, half: true },
+      { name: 'priority', label: 'Priority', type: 'select', options: PRIORITIES, half: true },
+      { name: 'status', label: 'Status', type: 'select', options: GOAL_STATUSES, half: true },
+      { name: 'autoProgress', label: 'Calculate progress from milestones and action steps', type: 'toggle' },
+      { name: 'progress', label: 'Progress', type: 'range', show: (v) => !v.autoProgress },
+      { name: 'milestones', label: 'Milestones', type: 'checklist', dated: true },
+      { name: 'steps', label: 'Action steps', type: 'checklist' },
+      { name: 'notes', label: 'Notes', type: 'textarea' },
+    ],
+    onSubmit: (v) => {
+      let g = { ...base, ...v, updatedAt: today() } as Goal;
+      if (!rec) g.history = [{ date: today(), progress: 0, note: 'Goal created' }];
+      let p = g.autoProgress ? checklistProgress(g) : g.progress;
+      if (v.status === 'completed' && base.status !== 'completed') p = 100;
+      else if (base.status === 'completed' && v.status !== 'completed' && p === 100) p = 90;
+      if (p !== (rec?.progress ?? 0)) {
+        const chosen = v.status as Goal['status'];
+        g = withProgress({ ...g, status: chosen }, p, 'Progress updated');
+      } else if (rec) g.history = [...g.history, { date: today(), progress: p, note: 'Details edited' }];
+      put('goals', g, rec ? 'Goal saved' : 'Goal added');
+    },
+  });
+};
+export const saveGoalProgress = (g: Goal, p: number, note = 'Progress updated') => {
+  store().upsert('goals', withProgress(g, p, note));
+  if (p >= 100) toast('Goal completed. Well done.');
+};
+export const tickGoalItem = (g: Goal, list: 'milestones' | 'steps', id: string) => {
+  const item = g[list].find((x) => x.id === id)!;
+  const next = { ...g, [list]: g[list].map((x) => (x.id === id ? { ...x, done: !x.done } : x)) };
+  store().upsert('goals', withProgress(next, g.autoProgress ? checklistProgress(next) : g.progress, `${item.done ? 'Reopened' : 'Completed'}: ${item.title}`));
+};
+
+/* ---------- habits ---------- */
+export const editHabit = ({ rec }: Opts<Habit> = {}) => {
+  const base: Habit = { id: uid(), name: '', area: 'Discipline', days: [0, 1, 2, 3, 4, 5, 6], reminderTime: '', why: '', log: {}, createdAt: today(), ...rec };
+  openForm({
+    title: rec ? 'Edit habit' : 'New habit', submit: rec ? 'Save changes' : 'Add habit', values: base, onDelete: remover('habits', rec, base.name),
+    fields: [
+      { name: 'name', label: 'Habit', type: 'text', required: true, placeholder: 'Read 20 pages' },
+      { name: 'days', label: 'Days', type: 'days', required: true },
+      { name: 'area', label: 'Area', type: 'select', options: o(HABIT_AREAS), half: true },
+      { name: 'reminderTime', label: 'Reminder time', type: 'time', half: true },
+      { name: 'why', label: 'Why it matters', type: 'textarea' },
+    ],
+    onSubmit: (v) => put('habits', { ...base, ...v } as Habit, rec ? 'Habit saved' : 'Habit added'),
+  });
+};
+export const tickHabit = (id: string, date: string) => {
+  if (date > today()) return;
+  store().patch((w) => ({
+    habits: w.habits.map((h) => {
+      if (h.id !== id) return h;
+      const log = { ...h.log };
+      if (log[date]) delete log[date]; else log[date] = true;
+      return { ...h, log, createdAt: date < h.createdAt ? date : h.createdAt };
+    }),
+  }));
+};
+
+/* ---------- business and projects ---------- */
+export const editBusiness = ({ rec }: Opts<Business> = {}) => {
+  const base: Business = { id: uid(), name: '', industry: '', description: '', status: 'operating', founded: '', contact: '', goals: [], notes: '', documents: [], team: [], results: [], createdAt: today(), ...rec };
+  openForm({
+    title: rec ? 'Edit business' : 'New business', submit: rec ? 'Save changes' : 'Add business', values: base, onDelete: remover('businesses', rec, base.name),
+    fields: [
+      { name: 'name', label: 'Business name', type: 'text', required: true },
+      { name: 'industry', label: 'Industry', type: 'text', half: true },
+      { name: 'status', label: 'Status', type: 'select', half: true, options: BUSINESS_STATUSES },
+      { name: 'founded', label: 'Founded', type: 'date', half: true },
+      { name: 'contact', label: 'Contact', type: 'text', half: true },
+      { name: 'description', label: 'Description', type: 'textarea' },
+      { name: 'goals', label: 'Business goals', type: 'checklist', dated: true },
+      { name: 'notes', label: 'Notes', type: 'textarea' },
+    ],
+    onSubmit: (v) => put('businesses', { ...base, ...v } as Business, rec ? 'Business saved' : 'Business added'),
+  });
+};
+export const BUSINESS_STATUSES = [{ value: 'operating', label: 'Operating' }, { value: 'planning', label: 'Planning' }, { value: 'paused', label: 'Paused' }] as const;
+
+export const editProject = ({ rec, preset }: Opts<Project> = {}) => {
+  const w = ws();
+  const base: Project = { id: uid(), name: '', description: '', category: 'Client work', businessId: '', budget: 0, expenses: [], startDate: today(), deadline: addDays(today(), 30), status: 'planned', priority: 'medium', progress: 0, autoProgress: true, milestones: [], notes: '', createdAt: today(), updatedAt: today(), ...preset, ...rec };
+  base.businessId = known(base.businessId, w.businesses);
+  openForm({
+    title: rec ? 'Edit project' : 'New project', submit: rec ? 'Save changes' : 'Add project', values: base, onDelete: remover('projects', rec, base.name),
+    fields: [
+      { name: 'name', label: 'Project name', type: 'text', required: true },
+      { name: 'description', label: 'Description', type: 'textarea' },
+      { name: 'businessId', label: 'Business', type: 'select', options: none('Personal project', w.businesses), half: true },
+      { name: 'category', label: 'Category', type: 'select', options: o(PROJECT_CATEGORIES), half: true },
+      { name: 'startDate', label: 'Start date', type: 'date', required: true, half: true },
+      { name: 'deadline', label: 'Deadline', type: 'date', required: true, half: true },
+      { name: 'status', label: 'Status', type: 'select', options: PROJECT_STATUSES, half: true },
+      { name: 'priority', label: 'Priority', type: 'select', options: PRIORITIES, half: true },
+      { name: 'budget', label: 'Budget', type: 'money' },
+      { name: 'autoProgress', label: 'Calculate progress from tasks and milestones', type: 'toggle' },
+      { name: 'progress', label: 'Progress', type: 'range', show: (v) => !v.autoProgress },
+      { name: 'milestones', label: 'Milestones', type: 'checklist', dated: true },
+      { name: 'notes', label: 'Notes', type: 'textarea' },
+    ],
+    onSubmit: (v) => {
+      if (v.deadline < v.startDate) return 'The deadline is before the start date.';
+      put('projects', { ...base, ...v, updatedAt: today() } as Project, rec ? 'Project saved' : 'Project added');
+    },
+  });
+};
+export const setProjectStatus = (p: Project, status: Project['status']) => {
+  if (p.status !== status) put('projects', { ...p, status, updatedAt: today() }, `Moved to ${PROJECT_STATUSES.find((s) => s.value === status)!.label}`);
+};
+
+/** Edits one entry in a list that lives inside another record (expenses, documents, team, monthly results). */
+export const editEntry = <T extends { id: string }>(p: { title: string; fields: Field[]; values: Omit<T, 'id'> & { id?: string }; list: T[]; save: (list: T[]) => void }) =>
+  openForm({
+    title: p.title, fields: p.fields, values: p.values, submit: 'Save',
+    onSubmit: (v) => {
+      const rec = { ...v, id: p.values.id ?? uid() } as unknown as T;
+      p.save(p.values.id ? p.list.map((x) => (x.id === rec.id ? rec : x)) : [rec, ...p.list]);
+      toast('Saved');
+    },
+    onDelete: p.values.id ? async () => {
+      if (!(await askConfirm('Delete this entry?', 'This cannot be undone.'))) return;
+      p.save(p.list.filter((x) => x.id !== p.values.id));
+      useUi.setState({ form: null });
+      toast('Deleted');
+    } : undefined,
+  });
+
+/* ---------- finance ---------- */
+export const editTx = ({ rec, preset }: Opts<Transaction> = {}) => {
+  const w = ws();
+  const base: Transaction = { id: uid(), type: 'expense', amount: 0, category: 'Food', description: '', date: today(), obligationId: '', savingsGoalId: '', ...preset, ...rec };
+  base.obligationId = known(base.obligationId, w.obligations); base.savingsGoalId = known(base.savingsGoalId, w.savingsGoals);
+  const is = (...t: string[]) => (v: Values) => t.includes(v.type);
+  const party = (kind: string) => w.obligations.filter((x) => x.kind === kind).map((x) => ({ id: x.id, name: x.party }));
+  openForm({
+    title: rec ? 'Edit transaction' : 'New transaction', submit: rec ? 'Save changes' : 'Record transaction', onDelete: remover('transactions', rec, base.description || base.category),
+    values: { ...base, amount: base.amount || '', inCat: INCOME_CATEGORIES.includes(base.category) ? base.category : INCOME_CATEGORIES[0], exCat: EXPENSE_CATEGORIES.includes(base.category) ? base.category : 'Other', payId: base.type === 'debt-payment' ? base.obligationId : '', colId: base.type === 'collection' ? base.obligationId : '' },
+    fields: [
+      { name: 'type', label: 'Type', type: 'select', options: TX_TYPES, half: true },
+      { name: 'amount', label: 'Amount', type: 'money', required: true, half: true },
+      { name: 'exCat', label: 'Category', type: 'select', options: o(EXPENSE_CATEGORIES), half: true, show: is('expense') },
+      { name: 'inCat', label: 'Category', type: 'select', options: o(INCOME_CATEGORIES), half: true, show: is('income') },
+      { name: 'savingsGoalId', label: 'Savings goal', type: 'select', options: none('General savings', w.savingsGoals), half: true, show: is('to-savings', 'from-savings') },
+      { name: 'payId', label: 'Debt', type: 'select', options: none('Not linked', party('payable')), half: true, show: is('debt-payment') },
+      { name: 'colId', label: 'Receivable', type: 'select', options: none('Not linked', party('receivable')), half: true, show: is('collection') },
+      { name: 'date', label: 'Date', type: 'date', required: true, half: true },
+      { name: 'description', label: 'Description', type: 'text', placeholder: 'What was it for?' },
+    ],
+    onSubmit: ({ inCat, exCat, payId, colId, ...v }) => {
+      const t = v.type;
+      const category = t === 'expense' ? exCat : t === 'income' ? inCat : t.includes('savings') ? 'Savings' : t === 'collection' ? 'Collections' : 'Debt';
+      put('transactions', {
+        ...base, ...v, category, obligationId: t === 'debt-payment' ? payId : t === 'collection' ? colId : '', savingsGoalId: t.includes('savings') ? v.savingsGoalId : '',
+      } as Transaction, rec ? 'Transaction saved' : 'Transaction recorded');
+    },
+  });
+};
+export const editObligation = ({ rec, preset }: Opts<Obligation> = {}) => {
+  const base: Obligation = { id: uid(), kind: 'payable', party: '', total: 0, openingPaid: 0, dueDate: addDays(today(), 30), notes: '', ...preset, ...rec };
+  openForm({
+    title: rec ? 'Edit balance' : base.kind === 'payable' ? 'New debt payable' : 'New receivable', values: { ...base, total: base.total || '' }, onDelete: remover('obligations', rec, base.party),
+    fields: [
+      { name: 'kind', label: 'Type', type: 'select', half: true, options: [{ value: 'payable', label: 'I owe this' }, { value: 'receivable', label: 'They owe me' }] },
+      { name: 'party', label: 'Person or company', type: 'text', required: true, half: true },
+      { name: 'total', label: 'Total amount', type: 'money', required: true, half: true },
+      { name: 'openingPaid', label: 'Already settled before today', type: 'money', half: true, help: 'Later payments are recorded as transactions.' },
+      { name: 'dueDate', label: 'Next due date', type: 'date', required: true, half: true },
+      { name: 'notes', label: 'Notes', type: 'textarea' },
+    ],
+    onSubmit: (v) => { if (v.openingPaid > v.total) return 'The settled amount is larger than the total.'; put('obligations', { ...base, ...v } as Obligation, 'Balance saved'); },
+  });
+};
+export const editSavingsGoal = ({ rec }: Opts<SavingsGoal> = {}) => {
+  const base: SavingsGoal = { id: uid(), name: '', target: 0, opening: 0, targetDate: addDays(today(), 365), ...rec };
+  openForm({
+    title: rec ? 'Edit savings goal' : 'New savings goal', values: { ...base, target: base.target || '' }, onDelete: remover('savingsGoals', rec, base.name),
+    fields: [
+      { name: 'name', label: 'Name', type: 'text', required: true },
+      { name: 'target', label: 'Target amount', type: 'money', required: true, half: true },
+      { name: 'opening', label: 'Starting balance', type: 'money', half: true, help: 'What was saved before you began recording here.' },
+      { name: 'targetDate', label: 'Target date', type: 'date', required: true, half: true },
+    ],
+    onSubmit: (v) => put('savingsGoals', { ...base, ...v } as SavingsGoal, 'Savings goal saved'),
+  });
+};
+export const editAsset = ({ rec }: Opts<Asset> = {}) => {
+  const base: Asset = { id: uid(), name: '', kind: 'asset', value: 0, ...rec };
+  openForm({
+    title: rec ? 'Edit item' : 'New asset or liability', values: { ...base, value: base.value || '' }, onDelete: remover('assets', rec, base.name),
+    fields: [
+      { name: 'name', label: 'Name', type: 'text', required: true },
+      { name: 'kind', label: 'Type', type: 'select', half: true, options: [{ value: 'asset', label: 'Asset' }, { value: 'liability', label: 'Liability' }] },
+      { name: 'value', label: 'Current value', type: 'money', required: true, half: true },
+    ],
+    onSubmit: (v) => put('assets', { ...base, ...v } as Asset, 'Saved'),
+  });
+};
+export const editBudget = ({ rec }: Opts<Budget> = {}) => {
+  const used = ws().budgets.filter((b) => b.id !== rec?.id).map((b) => b.category);
+  const left = EXPENSE_CATEGORIES.filter((c) => !used.includes(c));
+  if (!left.length) return toast('Every category already has a budget');
+  const base: Budget = { id: uid(), category: left[0], limit: 0, ...rec };
+  openForm({
+    title: rec ? 'Edit budget' : 'New monthly budget', values: { ...base, limit: base.limit || '' }, onDelete: remover('budgets', rec, `${base.category} budget`),
+    fields: [
+      { name: 'category', label: 'Category', type: 'select', options: o(left), half: true },
+      { name: 'limit', label: 'Monthly limit', type: 'money', required: true, half: true },
+    ],
+    onSubmit: (v) => put('budgets', { ...base, ...v } as Budget, 'Budget saved'),
+  });
+};
+
+/* ---------- notes and vision ---------- */
+export const editNote = ({ rec, preset }: Opts<Note> = {}) => {
+  const stamp = new Date().toISOString();
+  const base: Note = { id: uid(), title: '', body: '', category: NOTE_CATEGORIES[0], tags: [], favorite: false, createdAt: stamp, updatedAt: stamp, ...preset, ...rec };
+  openForm({
+    title: rec ? 'Edit note' : 'New note', submit: rec ? 'Save changes' : 'Save note', values: { ...base, tags: base.tags.join(', ') }, onDelete: remover('notes', rec, base.title),
+    fields: [
+      { name: 'title', label: 'Title', type: 'text', required: true },
+      { name: 'body', label: 'Note', type: 'textarea', required: true },
+      { name: 'category', label: 'Category', type: 'select', options: o(NOTE_CATEGORIES), half: true },
+      { name: 'tags', label: 'Tags', type: 'tags', half: true },
+      { name: 'favorite', label: 'Keep in favorites', type: 'toggle' },
+    ],
+    onSubmit: (v) => put('notes', { ...base, ...v, tags: [...new Set((v.tags as string).split(',').map((t) => t.trim().toLowerCase()).filter(Boolean))], updatedAt: new Date().toISOString() } as Note, 'Note saved'),
+  });
+};
+export const editVision = ({ rec, preset }: Opts<VisionItem> = {}) => {
+  const base: VisionItem = { id: uid(), title: '', description: '', area: 'Personal', horizon: 1, date: addDays(today(), 180), done: false, ...preset, ...rec };
+  openForm({
+    title: rec ? 'Edit milestone' : 'New milestone', values: base, onDelete: remover('visionItems', rec, base.title),
+    fields: [
+      { name: 'title', label: 'Milestone', type: 'text', required: true },
+      { name: 'area', label: 'Area', type: 'select', options: o(VISION_AREAS), half: true },
+      { name: 'date', label: 'Target date', type: 'date', required: true, half: true, help: 'The date places it in your 1, 3 or 5-year vision.' },
+      { name: 'description', label: 'Description', type: 'textarea' },
+      { name: 'done', label: 'Achieved', type: 'toggle' },
+    ],
+    onSubmit: (v) => {
+      const years = (new Date(v.date).getTime() - Date.now()) / 31557600000;
+      put('visionItems', { ...base, ...v, horizon: years <= 1.02 ? 1 : years <= 3.02 ? 3 : 5 } as VisionItem, 'Milestone saved');
+    },
+  });
+};

@@ -1,0 +1,277 @@
+import { create } from 'zustand';
+import type { ActivityEntry, Collection, ModuleId, PlatformSettings, RecordOf, User, Workspace } from '@/types';
+import { MODULES } from '@/types';
+import { seedUsers, seedActivity } from '@/data/seedUsers';
+import { buildSample, emptyWorkspace } from '@/data/seed';
+import { checkLogin, obscure } from '@/services/auth';
+import { requireAdmin, requireOwner } from '@/services/access';
+import { STORAGE_PREFIX, isDurable, storage, tabStorage } from '@/services/storage';
+import { uid } from '@/lib/util';
+
+const vaultKey = (id: string) => `workspace.${id}`;
+const now = () => new Date().toISOString();
+
+const defaults: PlatformSettings = {
+  allowRegistration: true, requireApproval: false, announcement: '', defaultModules: [...MODULES],
+};
+
+interface State {
+  users: User[];
+  activity: ActivityEntry[];
+  platform: PlatformSettings;
+  sessionId: string | null;
+  ws: Workspace | null;
+  saveFailed: boolean;
+
+  login(email: string, password: string, keep: boolean): string | null;
+  logout(): void;
+  register(d: { name: string; email: string; password: string; sample: boolean }): { error?: string; pending?: boolean };
+  resetPassword(email: string, password: string): void;
+  changePassword(current: string, next: string): string | null;
+  updateProfile(d: Partial<Pick<User, 'name' | 'phone' | 'location' | 'headline' | 'bio' | 'shareUsage'>>): void;
+
+  createUser(d: Partial<User> & { name: string; email: string; password: string }): string | null;
+  updateUser(id: string, d: Partial<Omit<User, 'id' | 'passcode'>>, note?: string): string | null;
+  deleteUser(id: string): string | null;
+  setPlatform(d: Partial<PlatformSettings>): void;
+  usageCounts(id: string): Record<string, number> | null;
+
+  patch(fn: (ws: Workspace) => Partial<Workspace>): void;
+  upsert<K extends Collection>(col: K, rec: RecordOf<K>): void;
+  remove(col: Collection, id: string): void;
+  loadSample(): void;
+  clearWorkspace(): void;
+  importWorkspace(raw: string): string | null;
+  resetDemo(): void;
+}
+
+const boot = () => {
+  let users = storage.read<User[]>('users');
+  let activity = storage.read<ActivityEntry[]>('activity');
+  if (!users) {
+    users = seedUsers();
+    activity = seedActivity(users);
+    storage.write('users', users);
+    storage.write('activity', activity);
+    storage.write(vaultKey('u-admin'), buildSample('u-admin', 'owner'));
+    storage.write(vaultKey('u-demo'), buildSample('u-demo', 'subscriber'));
+  }
+  const platform = { ...defaults, ...storage.read<PlatformSettings>('platform') };
+  const sid = tabStorage.read<string>('session') ?? storage.read<string>('session');
+  const me = users.find((u) => u.id === sid && u.status === 'active');
+  return { users, activity: activity ?? [], platform, sessionId: me?.id ?? null, ws: me ? openWorkspace(me, me.id) : null };
+};
+
+/** The only way a workspace is ever loaded. */
+export function openWorkspace(actor: User | null, ownerId: string): Workspace {
+  requireOwner(actor, ownerId);
+  const saved = storage.read<Workspace>(vaultKey(ownerId));
+  return { ...emptyWorkspace(ownerId), ...saved };
+}
+
+const lastAdmin = (users: User[], id: string) =>
+  !users.some((u) => u.id !== id && u.role === 'admin' && u.status === 'active');
+
+export const useStore = create<State>((set, get) => {
+  const save = (key: string, value: unknown) => {
+    const ok = storage.write(key, value);
+    if (!ok !== get().saveFailed) set({ saveFailed: !ok });
+  };
+  const me = () => get().users.find((u) => u.id === get().sessionId) ?? null;
+  const setUsers = (users: User[]) => { set({ users }); save('users', users); };
+  const log = (kind: ActivityEntry['kind'], message: string, actor: User, targetName?: string) => {
+    const activity = [{ id: uid(), at: now(), actorId: actor.id, actorName: actor.name, targetName, kind, message }, ...get().activity].slice(0, 400);
+    set({ activity });
+    save('activity', activity);
+  };
+  const setWs = (ws: Workspace) => {
+    requireOwner(me(), ws.ownerId);
+    set({ ws });
+    save(vaultKey(ws.ownerId), ws);
+  };
+  const endSession = () => {
+    storage.remove('session');
+    tabStorage.remove('session');
+    set({ sessionId: null, ws: null });
+  };
+  const emailTaken = (email: string, except?: string) =>
+    get().users.some((u) => u.id !== except && u.email.toLowerCase() === email.trim().toLowerCase());
+
+  return {
+    ...boot(),
+    saveFailed: !isDurable,
+
+    login(email, password, keep) {
+      const r = checkLogin(get().users, email, password);
+      if (!r.ok) return r.error;
+      (keep ? storage : tabStorage).write('session', r.user.id);
+      (keep ? tabStorage : storage).remove('session');
+      const user = { ...r.user, lastActiveAt: now() };
+      setUsers(get().users.map((u) => (u.id === user.id ? user : u)));
+      set({ sessionId: user.id, ws: openWorkspace(user, user.id) });
+      log('auth', 'Signed in', user);
+      return null;
+    },
+    logout() {
+      const u = me();
+      if (u) log('auth', 'Signed out', u);
+      endSession();
+    },
+    register({ name, email, password, sample }) {
+      const { platform, users } = get();
+      if (!platform.allowRegistration) return { error: 'New registrations are closed right now.' };
+      if (emailTaken(email)) return { error: 'An account with this email already exists. Sign in instead.' };
+      const mail = email.trim().toLowerCase();
+      const pending = platform.requireApproval;
+      const user: User = {
+        id: 'u-' + uid(), name: name.trim(), email: mail, passcode: obscure(password, mail), role: 'subscriber',
+        status: pending ? 'inactive' : 'active', modules: [...platform.defaultModules], phone: '', location: '',
+        headline: '', bio: '', createdAt: now(), lastActiveAt: pending ? null : now(), shareUsage: false,
+      };
+      setUsers([...users, user]);
+      save(vaultKey(user.id), sample ? buildSample(user.id, 'subscriber') : emptyWorkspace(user.id));
+      log('account', pending ? 'Registered, waiting for approval' : 'Registered a new account', user);
+      if (!pending) {
+        storage.write('session', user.id);
+        set({ sessionId: user.id, ws: openWorkspace(user, user.id) });
+      }
+      return { pending };
+    },
+    resetPassword(email, password) {
+      const u = get().users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
+      if (!u) return;
+      setUsers(get().users.map((x) => (x.id === u.id ? { ...x, passcode: obscure(password, x.email) } : x)));
+      log('auth', 'Reset password from the sign-in page', u);
+    },
+    changePassword(current, next) {
+      const u = me();
+      if (!u) return 'Sign in again to change your password.';
+      if (u.passcode !== obscure(current, u.email)) return 'Your current password is not correct.';
+      setUsers(get().users.map((x) => (x.id === u.id ? { ...x, passcode: obscure(next, x.email) } : x)));
+      log('auth', 'Changed password', u);
+      return null;
+    },
+    updateProfile(d) {
+      const u = me();
+      if (!u) return;
+      setUsers(get().users.map((x) => (x.id === u.id ? { ...x, ...d } : x)));
+      log('account', 'Updated own profile', { ...u, ...d });
+    },
+
+    createUser({ password, ...d }) {
+      const actor = me();
+      requireAdmin(actor);
+      if (emailTaken(d.email)) return 'An account with this email already exists.';
+      const email = d.email.trim().toLowerCase();
+      const user: User = {
+        role: 'subscriber', status: 'active', modules: [...get().platform.defaultModules], phone: '', location: '',
+        headline: '', bio: '', lastActiveAt: null, shareUsage: false, ...d,
+        id: 'u-' + uid(), email, passcode: obscure(password, email), createdAt: now(),
+      };
+      setUsers([...get().users, user]);
+      save(vaultKey(user.id), emptyWorkspace(user.id));
+      log('account', 'Created account', actor, user.name);
+      return null;
+    },
+    updateUser(id, d, note) {
+      const actor = me();
+      requireAdmin(actor);
+      const u = get().users.find((x) => x.id === id);
+      if (!u) return 'This account no longer exists.';
+      if (u.role === 'admin' && ((d.role && d.role !== 'admin') || (d.status && d.status !== 'active')) && lastAdmin(get().users, id))
+        return 'At least one active Super Admin is required.';
+      if (d.email && emailTaken(d.email, id)) return 'An account with this email already exists.';
+      // The demo passcode is derived from the email, so the sign-in email stays fixed after creation.
+      const { email: _email, ...rest } = d;
+      setUsers(get().users.map((x) => (x.id === id ? { ...x, ...rest } : x)));
+      log(d.modules && !d.name ? 'permission' : 'account', note ?? 'Updated account details', actor, u.name);
+      return null;
+    },
+    deleteUser(id) {
+      const actor = me();
+      requireAdmin(actor);
+      const u = get().users.find((x) => x.id === id);
+      if (!u) return null;
+      if (id === actor.id) return 'You cannot delete the account you are signed in with.';
+      setUsers(get().users.filter((x) => x.id !== id));
+      storage.remove(vaultKey(id));
+      log('account', 'Deleted account and its records', actor, u.name);
+      return null;
+    },
+    setPlatform(d) {
+      const actor = me();
+      requireAdmin(actor);
+      const platform = { ...get().platform, ...d };
+      set({ platform });
+      save('platform', platform);
+      log('settings', 'Changed platform settings', actor);
+    },
+    /** Record counts only, and only for accounts whose owner opted in. Contents never leave the owner's session. */
+    usageCounts(id) {
+      requireAdmin(me());
+      if (!get().users.find((u) => u.id === id)?.shareUsage) return null;
+      const w = storage.read<Workspace>(vaultKey(id));
+      if (!w) return null;
+      return { Goals: w.goals.length, Tasks: w.tasks.length, Habits: w.habits.length, Projects: w.projects.length, Notes: w.notes.length, Transactions: w.transactions.length };
+    },
+
+    patch(fn) {
+      const ws = get().ws;
+      if (ws) setWs({ ...ws, ...fn(ws) });
+    },
+    upsert(col, rec) {
+      get().patch((ws) => {
+        const list = ws[col] as { id: string }[];
+        const r = rec as { id: string };
+        return { [col]: list.some((x) => x.id === r.id) ? list.map((x) => (x.id === r.id ? r : x)) : [r, ...list] };
+      });
+    },
+    remove(col, id) {
+      get().patch((ws) => ({ [col]: (ws[col] as { id: string }[]).filter((x) => x.id !== id) }));
+    },
+    loadSample() {
+      const u = me();
+      if (u) setWs(buildSample(u.id, u.role === 'admin' ? 'owner' : 'subscriber'));
+    },
+    clearWorkspace() {
+      const u = me();
+      if (u) setWs({ ...emptyWorkspace(u.id), currency: get().ws?.currency ?? 'PHP' });
+    },
+    importWorkspace(raw) {
+      const u = me();
+      if (!u) return 'Sign in first.';
+      try {
+        const d = JSON.parse(raw);
+        const base = emptyWorkspace(u.id);
+        if (d?.version !== 1 || !Array.isArray(d.goals)) return 'This is not a LifeOS backup.';
+        for (const k of Object.keys(base) as (keyof Workspace)[]) {
+          const want = base[k], got = d[k];
+          if (got !== undefined && (typeof got !== typeof want || Array.isArray(got) !== Array.isArray(want))) return `The backup has a problem in "${k}".`;
+        }
+        const clean = Object.fromEntries(Object.keys(base).map((k) => [k, d[k] ?? base[k as keyof Workspace]]));
+        setWs({ ...(clean as unknown as Workspace), ownerId: u.id });
+        return null;
+      } catch {
+        return 'This text is not valid backup data.';
+      }
+    },
+    resetDemo() {
+      requireAdmin(me());
+      storage.keys().forEach((k) => storage.remove(k));
+      tabStorage.remove('session');
+      set({ ...boot(), sessionId: null, ws: null });
+    },
+  };
+});
+
+/** Follows changes made in another tab, including being suspended or signed out there. */
+if (typeof window !== 'undefined')
+  window.addEventListener('storage', (e) => {
+    if (!e.key || e.key.startsWith(STORAGE_PREFIX)) useStore.setState(boot());
+  });
+
+export const useMe = () => useStore((s) => s.users.find((u) => u.id === s.sessionId) ?? null);
+/** Only used inside the signed-in shell, where a workspace is always open. */
+export const useWs = () => useStore((s) => s.ws) as Workspace;
+export const store = () => useStore.getState();
+export const hasModule = (u: User, m: ModuleId) => u.role === 'admin' || u.modules.includes(m) || m === 'dashboard';
