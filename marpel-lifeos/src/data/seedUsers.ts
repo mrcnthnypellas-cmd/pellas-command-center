@@ -19,7 +19,7 @@ export const seedUsers = (): User[] => {
       role: 'admin', createdAt: ago(210), lastActiveAt: ago(0, 9), location: 'Metro Manila', phone: '+63 900 555 0100',
       headline: 'Founder and owner', bio: 'Building technology and tools businesses, one disciplined week at a time.',
     }, DEMO.admin.password),
-    mk('u-demo', 'Elena Cruz', DEMO.subscriber.email, {
+    mk('u-demo', 'Jamee', DEMO.subscriber.email, {
       createdAt: ago(120), lastActiveAt: ago(0, 5), location: 'Quezon City', phone: '+63 900 555 0142',
       headline: 'Café owner and part-time MBA student', bio: 'Growing a neighborhood café while finishing my degree.', shareUsage: true,
     }),

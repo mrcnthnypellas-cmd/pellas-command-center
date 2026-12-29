@@ -74,6 +74,15 @@ const boot = () => {
     storage.write(vaultKey('u-admin'), buildSample('u-admin', 'owner'));
     storage.write(vaultKey('u-demo'), buildSample('u-demo', 'subscriber'));
   }
+  // The sample subscriber was renamed. Browsers that opened LifeOS before keep their records and get the new name.
+  if (users.some((u) => u.id === 'u-demo' && u.name === 'Elena Cruz')) {
+    users = users.map((u) => (u.id === 'u-demo' ? { ...u, name: 'Jamee' } : u));
+    activity = (activity ?? []).map((a) => ({ ...a, actorName: a.actorId === 'u-demo' ? 'Jamee' : a.actorName, targetName: a.targetName === 'Elena Cruz' ? 'Jamee' : a.targetName }));
+    storage.write('users', users);
+    storage.write('activity', activity);
+    const ws = storage.read<Workspace>(vaultKey('u-demo'));
+    if (ws) storage.write(vaultKey('u-demo'), { ...ws, tasks: ws.tasks.map((t) => (t.assignee === 'Elena' ? { ...t, assignee: 'Jamee' } : t)) });
+  }
   const platform = { ...defaults, ...storage.read<PlatformSettings>('platform') };
   const sid = tabStorage.read<string>('session') ?? storage.read<string>('session');
   const me = users.find((u) => u.id === sid && u.status === 'active');

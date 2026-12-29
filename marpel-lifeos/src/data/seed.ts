@@ -161,7 +161,7 @@ export const buildSample = (ownerId: string, persona: Persona): Workspace => {
       task('Send catering invoice', -2, { priority: 'high', businessId: 'b-1' }),
       task('Marketing group meeting', 1, { kind: 'event', startTime: '18:00', duration: 60, goalId: 'g-2' }),
       task('Shoot photos of new pastry line', 2, { startTime: '10:00', projectId: 'p-2', businessId: 'b-1', stage: 'doing', assignee: 'Bea' }),
-      task('Draft loyalty card rules', 3, { projectId: 'p-2', businessId: 'b-1', assignee: 'Elena' }),
+      task('Draft loyalty card rules', 3, { projectId: 'p-2', businessId: 'b-1', assignee: 'Jamee' }),
       task('Compare two branch locations', 5, { projectId: 'p-1', businessId: 'b-1', priority: 'high', stage: 'doing' }),
       task('Submit finance problem set', 6, { priority: 'high', goalId: 'g-2' }),
       task('Pay business tax', 11, { priority: 'critical', businessId: 'b-1' }),
