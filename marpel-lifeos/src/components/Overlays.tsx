@@ -44,7 +44,7 @@ const ChecklistInput = ({ value, onChange, dated, label }: { value: ChecklistIte
 const Input = ({ f, v, set, id }: { f: Field; v: Values; set: (x: unknown) => void; id: string }) => {
   const val = v[f.name];
   switch (f.type) {
-    case 'textarea': return <textarea id={id} className="field" value={val ?? ''} placeholder={f.placeholder} onChange={(e) => set(e.target.value)} />;
+    case 'textarea': return <textarea id={id} className="field" rows={f.rows} value={val ?? ''} placeholder={f.placeholder} onChange={(e) => set(e.target.value)} />;
     case 'select': return <select id={id} className="field" value={val ?? ''} onChange={(e) => set(e.target.value)}>{f.options!.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>;
     case 'range': return <div className="flex items-center gap-4"><input id={id} type="range" min={f.min ?? 0} max={f.max ?? 100} step={f.step ?? 1} value={val ?? 0} onChange={(e) => set(+e.target.value)} /><output className="w-12 text-right font-medium">{val ?? 0}{(f.max ?? 100) === 100 ? '%' : ''}</output></div>;
     case 'toggle': return <label className="flex min-h-11 cursor-pointer items-center gap-3"><input id={id} type="checkbox" className="h-5 w-5 flex-none" checked={!!val} onChange={(e) => set(e.target.checked)} /><span>{f.label}</span></label>;

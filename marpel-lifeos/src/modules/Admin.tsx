@@ -18,12 +18,23 @@ const STag = ({ s }: { s: AccountStatus }) => <Tag tone={STATUS[s][0]}>{STATUS[s
 const moduleOptions = MODULES.filter((m) => m !== 'dashboard').map((m) => ({ value: m, label: MODULE_LABEL[m] }));
 const say = (err: string | null, ok: string) => toast(err ?? ok);
 
-const inviteUser = () => openForm({
-  title: 'Invite a subscriber', submit: 'Save invitation', values: { name: '', email: '', modules: store().platform.defaultModules },
-  fields: [{ name: 'name', label: 'Full name', type: 'text', required: true, half: true }, { name: 'email', label: 'Email', type: 'email', required: true, half: true, help: 'LifeOS does not email them. Send them the sign-up address yourself; they register with this email and choose their own password.' }, { name: 'modules', label: 'Module access', type: 'multi', options: moduleOptions }],
-  onSubmit: async (v) => { const e = emailProblem(v.email) ?? await store().createUser(v as never); if (e) return e; toast('Invitation saved'); },
+/** The only time the temporary password is shown. If it is lost, a reset makes a new one. */
+const handOver = (title: string, email: string, password: string) => openForm({
+  title, submit: 'Copy and close', values: { t: `MARPEL LIFEOS\n${location.origin}\n\nEmail: ${email}\nTemporary password: ${password}\n\nYou will choose your own password when you sign in.` },
+  fields: [{ name: 't', label: 'Send this to them', type: 'textarea', rows: 8, help: 'This is shown only once. After they choose their own password, this one stops working and you no longer know theirs.' }],
+  onSubmit: async (v) => { try { await navigator.clipboard.writeText(v.t); toast('Copied. Paste it in your message to them.'); } catch { return 'Your browser did not allow copying. Select the text and copy it.'; } },
 });
-const createUser = () => CLOUD ? inviteUser() : openForm({
+const resetPassword = async (u: User) => {
+  if (!(await askConfirm(`Reset the password of ${u.name}?`, 'You get a new temporary password to send them. Their current password stops working and they are signed out. They will see that you did this.', 'Reset password'))) return;
+  const r = await store().resetUserPassword(u.id);
+  if (r.password) handOver(`New password for ${u.name}`, u.email, r.password); else toast(r.error!);
+};
+const newAccount = () => openForm({
+  title: 'Create user', submit: 'Create account', values: { name: '', email: '', modules: store().platform.defaultModules },
+  fields: [{ name: 'name', label: 'Full name', type: 'text', required: true, half: true }, { name: 'email', label: 'Email', type: 'email', required: true, half: true, help: 'They sign in with this. LifeOS does not send anything to it.' }, { name: 'modules', label: 'Module access', type: 'multi', options: moduleOptions }],
+  onSubmit: async (v) => { const e = emailProblem(v.email); if (e) return e; const r = await store().openAccount(v as never); if (!r.password) return r.error; handOver(`${v.name} can sign in now`, v.email.toLowerCase(), r.password); },
+});
+const createUser = () => CLOUD ? newAccount() : openForm({
   title: 'New account', submit: 'Create account', values: { name: '', email: '', password: '', role: 'subscriber', status: 'active', modules: store().platform.defaultModules },
   fields: [{ name: 'name', label: 'Full name', type: 'text', required: true, half: true }, { name: 'email', label: 'Email', type: 'email', required: true, half: true }, { name: 'password', label: 'Temporary password', type: 'password', required: true, help: 'At least 8 characters with a number.' }, { name: 'role', label: 'Role', type: 'select', half: true, options: [{ value: 'subscriber', label: 'Subscriber' }, { value: 'admin', label: 'Super Admin' }] }, { name: 'status', label: 'Status', type: 'select', half: true, options: [{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }] }, { name: 'modules', label: 'Module access', type: 'multi', options: moduleOptions, show: (v) => v.role === 'subscriber' }],
   onSubmit: async (v) => { const e = emailProblem(v.email) ?? passwordProblem(v.password) ?? await store().createUser(v as never); if (e) return e; toast('Account created'); },
@@ -52,19 +63,18 @@ const Log = ({ n, q = '', kind = '' }: { n: number; q?: string; kind?: string })
 };
 
 export const AdminHome = () => {
-  const { users, invites } = useStore(), T = today();
+  const { users } = useStore(), T = today();
   const count = (s: AccountStatus) => users.filter((u) => u.status === s).length;
   const fresh = users.filter((u) => stampDay(u.createdAt) >= addDays(T, -29)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const recent = users.filter((u) => u.lastActiveAt).sort((a, b) => b.lastActiveAt!.localeCompare(a.lastActiveAt!)).slice(0, 5);
   const weeks = Array.from({ length: 12 }, (_, i) => addDays(startOfWeek(T), (i - 11) * 7));
   const waiting = users.filter((u) => u.status === 'inactive' && !u.lastActiveAt);
   return (
-    <Page title="Admin overview" sub="Accounts and platform settings. Subscribers’ private records are not shown here." actions={<AddButton onClick={createUser}>{CLOUD ? 'Invite user' : 'Create user'}</AddButton>}>
+    <Page title="Admin overview" sub="Accounts and platform settings. Subscribers’ private records are not shown here." actions={<AddButton onClick={createUser}>Create user</AddButton>}>
       <Figures items={[
         { label: 'Total users', value: users.length, onClick: () => go('users') }, { label: 'Active', value: count('active') }, { label: 'Inactive', value: count('inactive') }, { label: 'Suspended', value: count('suspended') }, { label: 'New in 30 days', value: fresh.length },
       ]} />
       {waiting.length > 0 && <Panel flush title="Waiting for activation"><ul>{waiting.map((u) => <li key={u.id} className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-3"><Avatar name={u.name} /><span className="flex-1 basis-44">{u.name}<span className="block text-[13px] break-all text-mute">{u.email}, registered {fmtDay(stampDay(u.createdAt))}</span></span><Button onClick={() => setStatus(u, 'active')}>Activate</Button></li>)}</ul></Panel>}
-      {invites.length > 0 && <Panel flush title="Invited, not registered yet"><ul>{invites.map((i) => <li key={i.email} className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-3"><Avatar name={i.name} /><span className="flex-1 basis-44">{i.name}<span className="block text-[13px] break-all text-mute">{i.email}, invited {fmtDay(stampDay(i.createdAt))}</span></span><Button onClick={async () => say(await store().cancelInvite(i.email), 'Invitation cancelled')}>Cancel invitation</Button></li>)}</ul></Panel>}
       <div className="grid gap-5 lg:grid-cols-2">
         <ChartPanel title="Registered users" labels={weeks.map(fmtDay)} fmt={(n) => String(Math.round(n * 10) / 10)} series={[{ name: 'Users', color: 'var(--color-s1)', values: weeks.map((w) => users.filter((u) => stampDay(u.createdAt) <= addDays(w, 6)).length) }]} />
         <Panel flush title="Recently active" action={<a href="#users" className="btn btn-text">All users</a>}><ul>{recent.map((u) => <li key={u.id} className="flex items-center gap-3 px-5 py-2"><Avatar name={u.name} size={34} /><span className="flex-1">{u.name}</span><span className="text-[13px] text-mute">{fmtStamp(u.lastActiveAt)}</span></li>)}</ul></Panel>
@@ -82,7 +92,7 @@ const UserSheet = ({ u, onClose }: { u: User; onClose: () => void }) => {
   return (
     <Dialog label={u.name} onClose={onClose}>
       <div className="max-h-[88dvh] space-y-5 overflow-y-auto p-5 pb-[max(24px,env(safe-area-inset-bottom))] sm:p-6">
-        <div className="flex items-start gap-4"><Avatar name={u.name} size={56} /><div className="flex-1"><h2 className="font-display text-[24px] leading-tight">{u.name}</h2><p className="text-sm break-all text-soft">{u.email}</p><p className="mt-2 flex flex-wrap gap-2"><STag s={u.status} /><Tag tone={u.role === 'admin' ? 'gold' : 'neutral'}>{u.role === 'admin' ? 'Super Admin' : 'Subscriber'}</Tag></p></div><Button onClick={onClose}>Close</Button></div>
+        <div className="flex items-start gap-4"><Avatar name={u.name} size={56} /><div className="flex-1"><h2 className="font-display text-[24px] leading-tight">{u.name}</h2><p className="text-sm break-all text-soft">{u.email}</p><p className="mt-2 flex flex-wrap gap-2"><STag s={u.status} /><Tag tone={u.role === 'admin' ? 'gold' : 'neutral'}>{u.role === 'admin' ? 'Super Admin' : 'Subscriber'}</Tag>{u.mustChange && <Tag>Temporary password</Tag>}</p></div><Button onClick={onClose}>Close</Button></div>
         <dl className="grid grid-cols-2 gap-4 border-y border-line py-4">{[['Registered', fmtDate(stampDay(u.createdAt))], ['Last active', fmtStamp(u.lastActiveAt)], ['Phone', u.phone || 'Not set'], ['Location', u.location || 'Not set']].map(([l, v]) => <div key={l}><dt className="text-sm text-mute">{l}</dt><dd>{v}</dd></div>)}</dl>
         <div><p className="mb-2 text-sm text-mute">Module access</p><p>{u.role === 'admin' ? 'All modules' : u.modules.map((m) => MODULE_LABEL[m]).join(', ')}</p></div>
         {!self && <div className="flex gap-3 rounded-xl border border-line p-4 text-sm"><ShieldCheck size={20} className="flex-none text-gold" />{counts ? <p>Shared by the user: {Object.entries(counts).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(', ')}. The contents stay private.</p> : <p>Private records are closed to administrators. This user has not chosen to share record counts.</p>}</div>}
@@ -91,6 +101,7 @@ const UserSheet = ({ u, onClose }: { u: User; onClose: () => void }) => {
           <Button onClick={() => editUser(u)}>Edit details</Button>
           {u.role !== 'admin' && <Button onClick={() => permissions(u)}>Module access</Button>}
           {!self && (u.status === 'active' ? <><Button onClick={() => setStatus(u, 'inactive')}>Deactivate</Button><Button onClick={() => setStatus(u, 'suspended')}>Suspend</Button></> : <><Button kind="gold" onClick={() => setStatus(u, 'active')}>Activate</Button>{u.status === 'inactive' && <Button onClick={() => setStatus(u, 'suspended')}>Suspend</Button>}</>)}
+          {CLOUD && !self && <Button onClick={() => resetPassword(u)}>Reset password</Button>}
           {!self && <Button kind="bad" onClick={async () => { if (await deleteUser(u)) onClose(); }}>Delete</Button>}
         </div>
       </div>
@@ -104,7 +115,7 @@ export const AdminUsers = () => {
   const list = users.filter((u) => (!st || u.status === st) && (!role || u.role === role) && `${u.name} ${u.email} ${u.location}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const cur = users.find((u) => u.id === open);
   return (
-    <Page title="Users" sub={`${users.length} accounts`} actions={<AddButton onClick={createUser}>{CLOUD ? 'Invite user' : 'Create user'}</AddButton>}>
+    <Page title="Users" sub={`${users.length} accounts`} actions={<AddButton onClick={createUser}>Create user</AddButton>}>
       <div className="flex flex-wrap gap-2"><SearchBox value={q} onChange={setQ} placeholder="Search name, email or location" /><Select label="Status" value={st} onChange={setSt} options={[{ value: '', label: 'Any status' }, { value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }, { value: 'suspended', label: 'Suspended' }]} /><Select label="Role" value={role} onChange={setRole} options={[{ value: '', label: 'Any role' }, { value: 'subscriber', label: 'Subscribers' }, { value: 'admin', label: 'Super Admins' }]} /></div>
       <Panel flush className="pt-1">
         {list.length ? <table className="data"><thead><tr><th>User</th><th className="max-md:hidden">Role</th><th>Status</th><th className="max-lg:hidden">Registered</th><th className="max-md:hidden">Last active</th><th /></tr></thead>
@@ -137,7 +148,7 @@ export const AdminPlatform = () => {
   return (
     <Page title="Platform settings">
       <div className="grid items-start gap-5 lg:grid-cols-2">
-        <Panel title="Registration"><Switch on={p.allowRegistration} label="Allow new registrations" help="Shows the sign-up form to visitors." set={(v) => store().setPlatform({ allowRegistration: v })} /><Switch on={p.requireApproval} label="Require approval" help="New accounts stay inactive until you activate them." set={(v) => store().setPlatform({ requireApproval: v })} /></Panel>
+        <Panel title="Registration"><Switch on={p.allowRegistration} label="Allow new registrations" help={CLOUD ? 'When off, only administrators create accounts.' : 'Shows the sign-up form to visitors.'} set={(v) => store().setPlatform({ allowRegistration: v })} /><Switch on={p.requireApproval} label="Require approval" help="New accounts stay inactive until you activate them." set={(v) => store().setPlatform({ requireApproval: v })} /></Panel>
         <Panel title="Announcement"><label htmlFor="ann" className="mb-1.5 block text-sm text-soft">Shown at the top of every signed-in page</label><textarea id="ann" className="field" value={msg} onChange={(e) => setMsg(e.target.value)} /><div className="mt-3 flex gap-2"><Button kind="gold" disabled={msg.trim() === p.announcement} onClick={async () => say(await store().setPlatform({ announcement: msg.trim() }), msg.trim() ? 'Announcement published' : 'Announcement removed')}>{msg.trim() || !p.announcement ? 'Publish' : 'Remove'}</Button></div></Panel>
         <Panel title="Modules for new subscribers"><div className="grid sm:grid-cols-2">{moduleOptions.map((o) => <label key={o.value} className="flex min-h-10 cursor-pointer items-center gap-3"><input type="checkbox" className="h-5 w-5" checked={p.defaultModules.includes(o.value)} onChange={async (e) => { const err = await store().setPlatform({ defaultModules: e.target.checked ? [...p.defaultModules, o.value] : p.defaultModules.filter((x) => x !== o.value) }); if (err) toast(err); }} />{o.label}</label>)}</div></Panel>
         {!CLOUD && <Panel title="Reset the demo"><p className="mb-4 text-soft">Returns all accounts, records and settings in this browser to their original state, and signs you out.</p><Button kind="bad" onClick={async () => { if (await askConfirm('Reset the whole demo?', 'Every account and record created in this browser is removed. This cannot be undone.', 'Reset demo')) { store().resetDemo(); go('sign-in'); } }}>Reset demo</Button></Panel>}

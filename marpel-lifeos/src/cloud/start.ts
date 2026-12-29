@@ -1,6 +1,6 @@
 /** Connects the store to the server: real sign-in, private records, admin tools. Loaded only in cloud builds. */
 import { createClient, type AuthError, type Session } from '@supabase/supabase-js';
-import type { ActivityEntry, Invite, ModuleId, PlatformSettings, User } from '@/types';
+import type { ActivityEntry, ModuleId, PlatformSettings, User } from '@/types';
 import { buildSample, emptyWorkspace } from '@/data/seed';
 import { passwordProblem } from '@/services/auth';
 import { storage, tabStorage } from '@/services/storage';
@@ -14,6 +14,7 @@ const CLOSED: Record<string, string> = {
   suspended: 'This account is suspended. Contact the administrator to restore access.',
   inactive: 'This account is not active yet. An administrator needs to activate it.',
 };
+const RESET = 'An administrator reset your password. Sign in with the temporary password they give you.';
 const PAGE = 1000, POLL = 30_000;
 
 // "Keep me signed in" decides where the session lives: the browser, or only this tab.
@@ -58,6 +59,7 @@ const authMessage = (e: AuthError) => {
 const toUser = (r: Record<string, never>): User => ({
   id: r.id, name: r.name, email: r.email, passcode: '', role: r.role, status: r.status, modules: r.modules as ModuleId[], phone: r.phone, location: r.location,
   headline: r.headline, bio: r.bio, createdAt: r.created_at, lastActiveAt: r.last_active_at, shareUsage: r.share_usage,
+  mustChange: r.must_change_password, passwordResetAt: r.password_reset_at,
 });
 const pages = async <T>(query: (from: number, to: number) => PromiseLike<Reply<T[] | null>>) => {
   const all: T[] = [];
@@ -78,16 +80,14 @@ const loadPlatform = async () => {
 };
 const loadAdmin = async () => {
   if (me()?.role !== 'admin') return;
-  const [users, log, invites] = await Promise.all([
+  const [users, log] = await Promise.all([
     pages<Raw>((a, b) => db.from('profiles').select('*').order('created_at').order('id').range(a, b)),
     need<Raw[]>(db.from('activity').select('*').order('at', { ascending: false }).order('id', { ascending: false }).limit(400) as never),
-    pages<Raw>((a, b) => db.from('invites').select('*').order('created_at').order('email').range(a, b)),
   ]);
   if (me()?.role !== 'admin') return;
   set({
     users: users.map(toUser),
     activity: log.map((a) => ({ id: String(a.id), at: a.at, actorId: a.actor_id ?? '', actorName: a.actor_name, targetId: a.target_id ?? undefined, targetName: a.target_name ?? undefined, kind: a.kind, message: a.message }) as ActivityEntry),
-    invites: invites.map((i) => ({ email: i.email, name: i.name, modules: i.modules, createdAt: i.created_at }) as Invite),
   });
 };
 const readProfile = async (id: string) => {
@@ -128,6 +128,7 @@ const tick = async (): Promise<void> => {
     const p = await readProfile(id);
     if (sync !== mine) return;
     if (!p || p.status !== 'active') return await shut(p ? CLOSED[p.status] : 'This account no longer exists.');
+    if (p.mustChange) return await shut(RESET);
     if (JSON.stringify(p) !== JSON.stringify(me())) set((s) => ({ users: s.users.map((u) => (u.id === id ? p : u)) }));
     await loadPlatform();
     if (/^#(admin|users|activity|platform)/.test(location.hash)) await loadAdmin();
@@ -138,6 +139,7 @@ const tick = async (): Promise<void> => {
     if (sync !== mine) return;
     if (e instanceof Refused) {
       const p = await readProfile(id).catch(() => undefined);
+      if (p?.mustChange) return shut(RESET);
       if (p === null || (p && p.status !== 'active')) return shut(p ? CLOSED[p.status] : 'This account no longer exists.');
     }
     report(true);
@@ -149,7 +151,7 @@ const tick = async (): Promise<void> => {
 const clear = () => {
   clearTimeout(timer);
   sync = null;
-  set({ sessionId: null, ws: null, users: [], activity: [], invites: [], saveFailed: false, tooLarge: 0 });
+  set({ sessionId: null, ws: null, users: [], activity: [], choosing: false, saveFailed: false, tooLarge: 0 });
 };
 const shut = async (message?: string) => {
   clear();
@@ -165,6 +167,8 @@ const open = async (session: Session): Promise<string | null> => {
     await db.auth.signOut({ scope: 'local' });
     return CLOSED[profile?.status ?? 'inactive'];
   }
+  set({ choosing: !!profile.mustChange });
+  if (profile.mustChange) return null;
   const fresh = new Sync(emptyWorkspace(id), transport(id), (ws) => { if (sync === fresh && state().sessionId === id) set({ ws }); });
   sync = fresh;
   set({ users: [profile] });
@@ -196,6 +200,17 @@ const readLink = (): string | null => {
   if (reset) { recovery = { access_token, refresh_token }; box.removeItem('session'); set({ recovering: true }); return null; }
   // The link proves the address and nothing more: the person still signs in, so a link cannot put someone in another account.
   return failed ? 'That link has expired or was already used. Try signing in, or ask for a new one.' : 'Email confirmed. Sign in to continue.';
+};
+
+/** Asks the server to make a temporary password. Only it holds the key for that. */
+const accounts = async (body: Record<string, unknown>): Promise<{ error?: string; password?: string }> => {
+  const { data, error } = await db.functions.invoke<{ password: string }>('accounts', { body });
+  if (error) {
+    const said = error.context instanceof Response ? ((await error.context.json().catch(() => null)) as { error?: string } | null)?.error : null;
+    return { error: said ?? OFFLINE };
+  }
+  await loadAdmin().catch(() => {});
+  return { password: data!.password };
 };
 
 const settings = async () => {
@@ -308,8 +323,16 @@ export const start = () => {
       if (!problem) await shut('Your account and records are deleted');
       return problem;
     },
-    createUser: (d) => attempt(async () => { await call('admin_invite', { p_email: d.email, p_name: d.name, p_modules: d.modules ?? state().platform.defaultModules }); await loadAdmin(); }),
-    cancelInvite: (email) => attempt(async () => { await call('admin_cancel_invite', { p_email: email }); await loadAdmin(); }),
+    createUser: () => null,
+    openAccount: (d) => accounts({ action: 'create', ...d }),
+    resetUserPassword: (id) => accounts({ action: 'reset', id }),
+    async choosePassword(password) {
+      const { error } = await db.auth.updateUser({ password });
+      if (error) return error.code === 'same_password' ? 'Choose a password different from the temporary one.' : authMessage(error);
+      const { data } = await db.auth.getSession();
+      if (!data.session) { await shut('Password saved. Sign in with it.'); return null; }
+      try { return await enter(data.session); } catch (e) { return e instanceof Error ? e.message : OFFLINE; }
+    },
     updateUser: (id, d, note) => attempt(async () => {
       const { name, role, status, modules, phone, location } = d;
       await call('admin_update_user', { p_id: id, p: { name, role, status, modules, phone, location }, p_note: note ?? null });

@@ -41,6 +41,7 @@ Register an account, then make it the first Super Admin in the database: `select
 |---|---|
 | `supabase/migrations/` | Tables, access rules, and every function that may change data |
 | `supabase/config.jsonc`, `supabase/templates/` | Sign-in rules and the emails with codes |
+| `supabase/functions/accounts/` | Creates accounts and temporary passwords for a Super Admin. The only code that uses the secret key, which stays on the server |
 | `src/cloud/sync.ts` | Saves changed records, reads newer ones, merges two devices |
 | `src/cloud/start.ts` | Replaces the prototype's sign-in and admin actions with server calls |
 | `tests/sync.test.ts`, `tests/cloud/` | Sync tests; attempts to read or change someone else's data |
@@ -51,23 +52,29 @@ What holds, enforced in the database and not only in the app:
 - There is no direct write access to any table. Roles and status change only through admin functions, and one active admin always remains.
 - A suspended account loses access at once. Deleting an account removes its records and its name from the activity log.
 - The person who proves an email address sets the password, even if someone else registered that address first.
+- An account made by a Super Admin, or whose password they reset, opens nothing until its owner chooses a new password. A reset signs the person out, is written in the activity log, and its date shows in their profile.
+
+### Accounts made by the administrator
+
+Users, Create user: LifeOS shows a temporary password once, to send to the person. No email is sent. They sign in with it and must choose their own. If it is lost or a password is forgotten, open the person and choose Reset password. To stop everyone else from registering, switch off "Allow new registrations" in Platform settings.
 
 What to know:
 
+- **A reset gives the administrator a way in.** Until the person signs in and changes it, whoever has the temporary password can take over the account. That is why it is logged and shown to them.
 - **Whoever holds the hosting account can read the database.** Records are protected from users and app admins, not encrypted against the project owner. The privacy policy has to say so.
 - **Module access hides screens.** It does not yet block a subscriber from storing their own records of that kind through the API. Enforce it on the server before modules are sold separately.
 - **Offline.** Changes made while disconnected are kept while the page stays open, and are lost if it is closed first. LifeOS warns about it.
 - **Two devices.** Different fields of one record are merged. For the same field, or a list inside a record such as milestones, the later save wins.
 - **Changes from another device** arrive within 30 seconds, or when the app is opened again.
 
-Before hosting it: create a separate Supabase organization, apply the migration, copy the sign-in settings and both email templates (they must show the code), set up an email sender, set rate limits, and add two-step sign-in for admins.
+Before hosting it: create a separate Supabase organization, apply the migrations, deploy the `accounts` function, copy the sign-in settings and both email templates (they must show the code), set up an email sender, set rate limits, and add two-step sign-in for admins.
 
 ### Hosted test copy
 
 Supabase project `marpel-lifeos` (free plan, Singapore) and Vercel project `marpel-lifeos` (free plan, root directory `marpel-lifeos`, settings in its environment variables). For the owner's own testing, not for customers: free Vercel is for non-commercial use, and free Supabase stops after about a week without use and keeps no downloadable backups.
 
 - `VITE_EMAIL_LINKS=1`: free Supabase projects cannot change the email text, so emails carry a link instead of a code. Remove it once the project has its own email sender and the two templates.
-- The built-in sender writes only to members of the Supabase organization, a few emails per hour. Nobody else can finish registering until an email sender is set up.
+- The built-in sender writes only to members of the Supabase organization, a few emails per hour. So registration is switched off and the administrator creates the accounts.
 - In Supabase, Authentication, URL Configuration, the Site URL must be the address of the site, or the links open the wrong page.
 - `vercel.json` allows connections only to this Supabase project. Change it there when the project changes.
 

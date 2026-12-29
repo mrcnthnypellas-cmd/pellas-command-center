@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ActivityEntry, Collection, Invite, ModuleId, PlatformSettings, RecordOf, User, Workspace } from '@/types';
+import type { ActivityEntry, Collection, ModuleId, PlatformSettings, RecordOf, User, Workspace } from '@/types';
 import { MODULES } from '@/types';
 import { seedUsers, seedActivity } from '@/data/seedUsers';
 import { buildSample, emptyWorkspace } from '@/data/seed';
@@ -30,7 +30,8 @@ interface State {
   saveFailed: boolean;
   /** Records the server refused because of their size. Cloud builds only. */
   tooLarge: number;
-  invites: Invite[];
+  /** Signed in with a temporary password. Nothing opens until the person chooses their own. */
+  choosing: boolean;
   boot: 'ready' | 'loading' | 'offline';
   /** Opened from the link in a password reset email. */
   recovering: boolean;
@@ -48,7 +49,10 @@ interface State {
   updateProfile(d: Partial<Pick<User, 'name' | 'phone' | 'location' | 'headline' | 'bio' | 'shareUsage'>>): Answer<string | null>;
 
   createUser(d: Partial<User> & { name: string; email: string; password: string }): Answer<string | null>;
-  cancelInvite(email: string): Answer<string | null>;
+  /** Cloud builds: the server makes a temporary password, shown to the admin once. */
+  openAccount(d: { name: string; email: string; modules: ModuleId[] }): Answer<{ error?: string; password?: string }>;
+  resetUserPassword(id: string): Answer<{ error?: string; password?: string }>;
+  choosePassword(password: string): Answer<string | null>;
   updateUser(id: string, d: Partial<Omit<User, 'id' | 'passcode'>>, note?: string): Answer<string | null>;
   deleteUser(id: string): Answer<string | null>;
   setPlatform(d: Partial<PlatformSettings>): Answer<string | null>;
@@ -134,7 +138,7 @@ export const useStore = create<State>((set, get) => {
     ...boot(),
     saveFailed: !CLOUD && !isDurable,
     tooLarge: 0,
-    invites: [],
+    choosing: false,
     boot: CLOUD ? 'loading' : 'ready',
     recovering: false,
     retry() {},
@@ -179,7 +183,9 @@ export const useStore = create<State>((set, get) => {
     verifyEmail: () => ({}),
     sendCode: (email) => (emailTaken(email) ? null : 'No account in this browser uses that email.'),
     deleteAccount: () => null,
-    cancelInvite: () => null,
+    openAccount: () => ({}),
+    resetUserPassword: () => ({}),
+    choosePassword: () => null,
     resetPassword(email, password) {
       const u = get().users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
       if (!u) return 'No account in this browser uses that email.';

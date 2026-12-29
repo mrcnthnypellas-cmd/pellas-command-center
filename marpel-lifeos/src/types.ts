@@ -26,6 +26,9 @@ export interface User {
   lastActiveAt: string | null;
   /** Subscriber's own opt-in: lets an admin see record counts, never contents. */
   shareUsage: boolean;
+  /** Cloud builds: still on the temporary password an admin made. */
+  mustChange?: boolean;
+  passwordResetAt?: string | null;
 }
 
 export interface ActivityEntry {
@@ -38,9 +41,6 @@ export interface ActivityEntry {
   kind: 'auth' | 'account' | 'permission' | 'settings';
   message: string;
 }
-
-/** Someone who may register while registration is closed, and skips approval. Cloud builds only. */
-export interface Invite { email: string; name: string; modules: ModuleId[]; createdAt: string }
 
 export interface PlatformSettings {
   allowRegistration: boolean;

@@ -69,12 +69,34 @@ const Verify = ({ onPending, ...d }: { email: string; sample: boolean; name?: st
 };
 const Waiting = () => (<><h1 className="font-display text-[34px] leading-tight">Waiting for approval</h1><p className="mt-3 text-soft">Your account was created. You can sign in once an administrator activates it.</p><a href="#sign-in" className="btn btn-line mt-6">Back to sign in</a></>);
 
+/** First sign-in with a password an administrator made. */
+const Choose = () => {
+  const [pw, setPw] = useState(''), [again, setAgain] = useState(''), [err, setErr] = useState(''), [busy, run] = useBusy();
+  const submit = (e: FormEvent) => { e.preventDefault(); void run(async () => {
+    const x = passwordProblem(pw) ?? (pw !== again ? 'The passwords do not match.' : await store().choosePassword(pw));
+    if (x) return setErr(x);
+    if (store().sessionId) { go('dashboard'); toast('Your account is ready'); }
+  }); };
+  return (<>
+    <h1 className="font-display text-[34px] leading-tight">Choose your password</h1>
+    <p className="mt-3 text-soft">You signed in with a temporary password. Choose one only you know to open your account.</p>
+    <form className="mt-6 space-y-4" noValidate onSubmit={submit}>
+      <Text id="new-pw" label="New password, 8 or more characters with a number" type="password" autoComplete="new-password" value={pw} onChange={(e) => { setPw(e.target.value); setErr(''); }} />
+      <Text id="new-pw2" label="Repeat password" type="password" autoComplete="new-password" value={again} onChange={(e) => { setAgain(e.target.value); setErr(''); }} error={err} />
+      <Gold busy={busy}>Save and open LifeOS</Gold>
+    </form>
+    <button type="button" className="btn btn-text mt-4" onClick={() => store().logout(true)}>Sign out</button>
+  </>);
+};
+
 const Login = () => {
+  const allow = useStore((s) => s.platform.allowRegistration);
   const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [keep, setKeep] = useState(true), [err, setErr] = useState(''), [busy, run] = useBusy(), [step, setStep] = useState<'' | 'verify' | 'wait'>('');
   const enter = (e: string, p: string) => run(async () => {
     const x = await store().login(e, p, keep);
     if (x === UNVERIFIED) { await store().sendCode(e, 'signup'); return setStep('verify'); }
     if (x) return setErr(x);
+    if (store().choosing) return;
     const me = store().users.find((u) => u.id === store().sessionId);
     go(me?.role === 'admin' ? 'admin' : 'dashboard');
   });
@@ -91,7 +113,7 @@ const Login = () => {
       </div>
       <Gold busy={busy}>Sign in</Gold>
     </form>
-    <p className="mt-5 text-center text-soft">New here? <a href="#register" className="text-champagne underline underline-offset-4">Create an account</a></p>
+    <p className="mt-5 text-center text-soft">{CLOUD && !allow ? 'Need an account? Ask the administrator to create one for you.' : <>New here? <a href="#register" className="text-champagne underline underline-offset-4">Create an account</a></>}</p>
     {!CLOUD && <div className="mt-8 border-t border-line pt-5">
       <p className="mb-3 text-sm text-mute">Prototype demo accounts</p>
       <div className="grid gap-2 sm:grid-cols-2">
@@ -103,7 +125,6 @@ const Login = () => {
 };
 
 const Register = () => {
-  const [invited, setInvited] = useState(false);
   const allow = useStore((s) => s.platform.allowRegistration), approval = useStore((s) => s.platform.requireApproval);
   const [v, set] = useState({ name: '', email: '', password: '', again: '', sample: true });
   const [err, setErr] = useState<Record<string, string>>({}), [pending, setPending] = useState(false), [verify, setVerify] = useState(false), [busy, run] = useBusy();
@@ -128,7 +149,7 @@ const Register = () => {
   };
   if (pending) return <Waiting />;
   if (verify) return <Verify email={v.email} name={v.name} password={v.password} sample={v.sample} onPending={() => setPending(true)} />;
-  if (!allow && !invited) return (<><h1 className="font-display text-[34px] leading-tight">Registration is closed</h1><p className="mt-3 text-soft">The administrator is not accepting new accounts right now.</p>{CLOUD && <button type="button" className="btn btn-line mt-6 mr-2" onClick={() => setInvited(true)}>I was invited</button>}<a href="#sign-in" className="btn btn-line mt-6">Back to sign in</a></>);
+  if (!allow) return (<><h1 className="font-display text-[34px] leading-tight">Registration is closed</h1><p className="mt-3 text-soft">{CLOUD ? 'Ask the administrator to create an account for you.' : 'The administrator is not accepting new accounts right now.'}</p><a href="#sign-in" className="btn btn-line mt-6">Back to sign in</a></>);
   return (<>
     <h1 className="font-display text-[34px] leading-tight">Create your account</h1>
     {approval && <p className="mt-2 text-sm text-soft">An administrator reviews new accounts before they open.</p>}
@@ -174,6 +195,7 @@ const Forgot = () => {
         <Gold busy={busy}>Change password</Gold>
       </> : step === 2 && LINKS ? <p className="text-soft">If <b className="break-all text-ink">{email}</b> has an account, a link is on its way to it. Open the link to choose a new password.</p> : step === 1 ? <>
         <p className="text-soft">Enter your account email to get a reset {LINKS ? 'link' : 'code'}.</p>
+        {CLOUD && <p className="text-soft">Did an administrator create your account? Ask them to reset your password instead.</p>}
         <Text id="fp-email" label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={err} />
         <Gold busy={busy}>Get reset {LINKS ? 'link' : 'code'}</Gold>
       </> : <>
@@ -189,7 +211,7 @@ const Forgot = () => {
 
 export const Auth = () => {
   const { page } = useRoute();
-  const now = useMinute();
+  const now = useMinute(), choosing = useStore((s) => s.choosing);
   return (
     <div className="grid min-h-full lg:grid-cols-[1.15fr_1fr]">
       <div className="relative hidden flex-col justify-between overflow-hidden bg-[radial-gradient(90%_70%_at_50%_42%,var(--color-glow),var(--color-nav)_70%)] p-10 lg:flex">
@@ -198,9 +220,9 @@ export const Auth = () => {
         <div><p className="font-display text-[26px] leading-snug">Plan Your Life. Manage Your Business.<br />Build Your Future.</p><p className="mt-2 text-soft">Personal Life &amp; Business Operating System</p></div>
       </div>
       <div className="flex flex-col justify-center border-line px-5 pt-[max(32px,env(safe-area-inset-top))] pb-[max(32px,env(safe-area-inset-bottom))] sm:px-10 lg:border-l">
-        <div key={page} className="enter mx-auto w-full max-w-[400px]">
+        <div key={choosing ? 'choose' : ['register', 'forgot-password'].includes(page) ? page : 'sign-in'} className="enter mx-auto w-full max-w-[400px]">
           <div className="mb-10 lg:hidden"><Wordmark size={42} /><p className="mt-3 text-sm text-soft">Plan Your Life. Manage Your Business. Build Your Future.</p></div>
-          {page === 'register' ? <Register /> : page === 'forgot-password' ? <Forgot /> : <Login />}
+          {choosing ? <Choose /> : page === 'register' ? <Register /> : page === 'forgot-password' ? <Forgot /> : <Login />}
           <p className="mt-6 text-[13px] text-mute">{CLOUD ? 'Test version. Your records are private to your account; app administrators cannot open them.' : 'Prototype: sign-in is simulated and does not protect data. Do not enter real passwords or sensitive records.'}</p>
         </div>
       </div>

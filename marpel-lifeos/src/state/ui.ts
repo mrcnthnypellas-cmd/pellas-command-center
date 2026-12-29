@@ -18,6 +18,7 @@ export interface Field {
   min?: number;
   max?: number;
   step?: number;
+  rows?: number;
   /** Checklist rows also carry a date. */
   dated?: boolean;
   show?: (v: Values) => boolean;
