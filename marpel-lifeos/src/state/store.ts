@@ -32,6 +32,8 @@ interface State {
   tooLarge: number;
   invites: Invite[];
   boot: 'ready' | 'loading' | 'offline';
+  /** Opened from the link in a password reset email. */
+  recovering: boolean;
   retry(): void;
 
   login(email: string, password: string, keep: boolean): Answer<string | null>;
@@ -134,6 +136,7 @@ export const useStore = create<State>((set, get) => {
     tooLarge: 0,
     invites: [],
     boot: CLOUD ? 'loading' : 'ready',
+    recovering: false,
     retry() {},
 
     login(email, password, keep) {

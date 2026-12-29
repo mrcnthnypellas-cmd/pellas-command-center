@@ -4,7 +4,7 @@ import type { Task } from '@/types';
 import { fmtTime, fromMinutes } from '@/lib/dates';
 import { firstName } from '@/lib/util';
 import { emailProblem, passwordProblem } from '@/services/auth';
-import { CLOUD } from '@/cloud/config';
+import { CLOUD, LINKS } from '@/cloud/config';
 import { UNVERIFIED, store, useStore } from '@/state/store';
 import { go, toast, useRoute } from '@/state/ui';
 import { Dial, useMinute } from '@/components/Dial';
@@ -42,6 +42,21 @@ const Verify = ({ onPending, ...d }: { email: string; sample: boolean; name?: st
     go('dashboard');
     toast('Your account is ready');
   }); };
+  const opened = (e: FormEvent) => { e.preventDefault(); void run(async () => {
+    const x = await store().login(email, d.password, true);
+    if (x === UNVERIFIED) return setErr('Your email is not confirmed yet. Open the link in the email, then try again.');
+    if (x) return /not active yet/.test(x) ? onPending() : setErr(x);
+    const ws = store().ws;
+    if (d.sample && ws && !ws.goals.length && !ws.tasks.length) store().loadSample();
+    go('dashboard');
+    toast('Your account is ready');
+  }); };
+  if (LINKS) return (<>
+    <h1 className="font-display text-[34px] leading-tight">Check your email</h1>
+    <p className="mt-3 text-soft">If <b className="break-all text-ink">{email}</b> can be registered, a link is on its way. Open it on any device, then come back here. Look in the spam folder too.</p>
+    <form className="mt-6" noValidate onSubmit={opened}>{err && <p role="alert" className="mb-4 text-sm text-bad">{err}</p>}<Gold busy={busy}>I opened the link</Gold></form>
+    <div className="mt-4 flex flex-wrap gap-2"><button type="button" className="btn btn-text" onClick={() => run(async () => toast((await store().sendCode(email, 'signup')) ?? 'A new link was sent'))}>Send a new link</button><a href="#sign-in" className="btn btn-text">Back to sign in</a></div>
+  </>);
   return (<>
     <h1 className="font-display text-[34px] leading-tight">Check your email</h1>
     <p className="mt-3 text-soft">If <b className="break-all text-ink">{email}</b> can be registered, a 6-digit code is on its way. Already have an account with it? Sign in instead.</p>
@@ -131,10 +146,11 @@ const Register = () => {
 };
 
 const Forgot = () => {
+  const recovering = useStore((s) => s.recovering);
   const [step, setStep] = useState(1), [email, setEmail] = useState(''), [code, setCode] = useState(''), [typed, setTyped] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState(''), [busy, run] = useBusy();
   const submit = (e: FormEvent) => { e.preventDefault(); void run(async () => {
     setErr('');
-    if (step === 1) {
+    if (step === 1 && !recovering) {
       const p = emailProblem(email);
       if (p) return setErr(p);
       const x = await store().sendCode(email, 'recovery');
@@ -153,10 +169,13 @@ const Forgot = () => {
   return (<>
     <h1 className="font-display text-[34px] leading-tight">Reset your password</h1>
     <form className="mt-5 space-y-4" noValidate onSubmit={submit}>
-      {step === 1 ? <>
-        <p className="text-soft">Enter your account email to get a reset code.</p>
+      {recovering ? <>
+        <Text id="fp-pw" label="New password, 8 or more characters with a number" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} error={err} />
+        <Gold busy={busy}>Change password</Gold>
+      </> : step === 2 && LINKS ? <p className="text-soft">If <b className="break-all text-ink">{email}</b> has an account, a link is on its way to it. Open the link to choose a new password.</p> : step === 1 ? <>
+        <p className="text-soft">Enter your account email to get a reset {LINKS ? 'link' : 'code'}.</p>
         <Text id="fp-email" label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={err} />
-        <Gold busy={busy}>Get reset code</Gold>
+        <Gold busy={busy}>Get reset {LINKS ? 'link' : 'code'}</Gold>
       </> : <>
         {CLOUD ? <p className="text-soft">If <b className="break-all text-ink">{email}</b> has an account, a 6-digit code is on its way to it.</p> : <p className="rounded-xl border border-gold/40 px-4 py-3 text-soft">No email is sent in this prototype. Your code is <b className="text-champagne">{code}</b>.</p>}
         <Text id="fp-code" label="Reset code" inputMode="numeric" autoComplete="one-time-code" value={typed} onChange={(e) => setTyped(e.target.value)} />

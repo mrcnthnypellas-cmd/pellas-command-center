@@ -181,6 +181,23 @@ const enter = async (session: Session) => {
   return open(session);
 };
 
+// Email links ------------------------------------------------------------------------------------
+const home = () => location.origin + location.pathname;
+let recovery: { access_token: string; refresh_token: string } | null = null;
+/** Reads what an email link brought in the address, and removes it from the address and the history at once. */
+const readLink = (): string | null => {
+  const q = new URLSearchParams(location.hash.slice(1));
+  const access_token = q.get('access_token'), refresh_token = q.get('refresh_token');
+  const failed = q.get('error_code') ?? q.get('error');
+  if (!access_token && !failed) return null;
+  const reset = q.get('type') === 'recovery' && access_token && refresh_token;
+  history.replaceState(null, '', reset ? '#forgot-password' : '#sign-in');
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+  if (reset) { recovery = { access_token, refresh_token }; box.removeItem('session'); set({ recovering: true }); return null; }
+  // The link proves the address and nothing more: the person still signs in, so a link cannot put someone in another account.
+  return failed ? 'That link has expired or was already used. Try signing in, or ask for a new one.' : 'Email confirmed. Sign in to continue.';
+};
+
 const settings = async () => {
   const s = await call<{ allowRegistration: boolean; requireApproval: boolean }>('signup_settings');
   set((x) => ({ platform: { ...x.platform, ...s } }));
@@ -202,6 +219,7 @@ const boot = async () => {
 };
 
 export const start = () => {
+  const note = readLink();
   onWorkspaceChange((ws) => { sync?.changed(ws); later(600); });
   set({
     retry: boot,
@@ -224,7 +242,7 @@ export const start = () => {
     },
     async register({ name, email, password }) {
       keep = true;
-      const { error } = await db.auth.signUp({ email: email.trim(), password, options: { data: { name: name.trim() } } });
+      const { error } = await db.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: home(), data: { name: name.trim() } } });
       return error ? { error: authMessage(error) } : { verify: true };
     },
     async verifyEmail({ email, code, sample, name, password }) {
@@ -249,15 +267,18 @@ export const start = () => {
       } catch (e) { return { error: e instanceof Error ? e.message : OFFLINE }; }
     },
     async sendCode(email, type) {
-      const { error } = type === 'signup' ? await db.auth.resend({ type, email: email.trim() }) : await db.auth.resetPasswordForEmail(email.trim());
+      const { error } = type === 'signup' ? await db.auth.resend({ type, email: email.trim(), options: { emailRedirectTo: home() } }) : await db.auth.resetPasswordForEmail(email.trim(), { redirectTo: home() });
       return error ? authMessage(error) : null;
     },
     async resetPassword(email, password, code = '') {
       keep = false;
-      const { error } = await db.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'recovery' });
-      if (error) return authMessage(error);
+      const { error } = recovery ? await db.auth.setSession(recovery) : await db.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'recovery' });
+      if (error) return recovery ? 'That link has expired. Ask for a new one.' : authMessage(error);
       const { error: e2 } = await db.auth.updateUser({ password });
+      if (recovery && e2 && e2.code !== 'same_password') return authMessage(e2);
       if (!e2 || e2.code === 'same_password') await attempt(() => call('log_session', { p_event: 'password' }));
+      recovery = null;
+      set({ recovering: false });
       // Whoever else was signed in with the old password is signed out too.
       await db.auth.signOut({ scope: e2 && e2.code !== 'same_password' ? 'local' : 'global' }).catch(() => {});
       return e2 && e2.code !== 'same_password' ? `${authMessage(e2)} Request a new code to try again.` : null;
@@ -311,5 +332,5 @@ export const start = () => {
   document.addEventListener('visibilitychange', () => void tick());
   window.addEventListener('online', () => void tick());
   window.addEventListener('beforeunload', (e) => { if (sync?.pending) e.preventDefault(); });
-  void boot();
+  void boot().then(() => { if (note) toast(note); });
 };

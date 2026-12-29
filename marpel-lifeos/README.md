@@ -2,7 +2,7 @@
 
 Personal Life & Business Operating System. "Plan Your Life. Manage Your Business. Build Your Future."
 
-The app builds in two ways from the same screens. **Prototype** (the default): sign-in is simulated and all data stays in one browser. **Cloud**: real sign-in and a real database, tested only against a local server so far; nothing is hosted. It is a standalone app and does not share code, data or a build with the Pellas Command Center in the parent folder.
+The app builds in two ways from the same screens. **Prototype** (the default): sign-in is simulated and all data stays in one browser. **Cloud**: real sign-in and a real database, tested against a local server, with a hosted copy for the owner to try. It is a standalone app and does not share code, data or a build with the Pellas Command Center in the parent folder.
 
 ## Run it
 
@@ -61,6 +61,15 @@ What to know:
 - **Changes from another device** arrive within 30 seconds, or when the app is opened again.
 
 Before hosting it: create a separate Supabase organization, apply the migration, copy the sign-in settings and both email templates (they must show the code), set up an email sender, set rate limits, and add two-step sign-in for admins.
+
+### Hosted test copy
+
+Supabase project `marpel-lifeos` (free plan, Singapore) and Vercel project `marpel-lifeos` (free plan, root directory `marpel-lifeos`, settings in its environment variables). For the owner's own testing, not for customers: free Vercel is for non-commercial use, and free Supabase stops after about a week without use and keeps no downloadable backups.
+
+- `VITE_EMAIL_LINKS=1`: free Supabase projects cannot change the email text, so emails carry a link instead of a code. Remove it once the project has its own email sender and the two templates.
+- The built-in sender writes only to members of the Supabase organization, a few emails per hour. Nobody else can finish registering until an email sender is set up.
+- In Supabase, Authentication, URL Configuration, the Site URL must be the address of the site, or the links open the wrong page.
+- `vercel.json` allows connections only to this Supabase project. Change it there when the project changes.
 
 ## Demo accounts (prototype)
 
