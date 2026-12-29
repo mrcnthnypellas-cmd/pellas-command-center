@@ -90,6 +90,10 @@ export interface Task {
   reminder: boolean;
   stage: Stage;
   completedAt?: string;
+  /** Day of the month a monthly task belongs to, kept when a short month pulls the date earlier. */
+  monthDay?: number;
+  /** The occurrence created when this one was completed, so reopening can take it back. */
+  nextId?: string;
   goalId: string;
   projectId: string;
   businessId: string;

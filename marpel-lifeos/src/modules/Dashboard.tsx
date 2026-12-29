@@ -6,7 +6,7 @@ import { summary, inMonth, monthlySeries, netWorth } from '@/lib/finance';
 import { activeGoals, goalHealth, habitRate, isHabitDue, productivity, projectProgress, streak, weeklyTrend } from '@/lib/metrics';
 import { buildNotices } from '@/lib/notifications';
 import { byTime, byUrgency, isOpen, isOverdue } from '@/lib/tasks';
-import { cx, money, moneyShort, plural } from '@/lib/util';
+import { cx, firstName, money, moneyShort, netNote, plural } from '@/lib/util';
 import { hasModule, store, useMe, useWs } from '@/state/store';
 import { go, toast } from '@/state/ui';
 import { DEFAULT_WIDGETS } from '@/data/seed';
@@ -34,7 +34,7 @@ const Day = () => {
       </Dial>
       <div className="max-xl:order-first">
         <p className="text-soft">{fmtLong(T)}</p>
-        <h1 className="mt-1 font-display text-[32px] leading-[1.1] sm:text-[42px]">{h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}, {me.name.split(' ')[0]}</h1>
+        <h1 className="mt-1 font-display text-[32px] leading-[1.1] sm:text-[42px]">{h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}, {firstName(me.name)}</h1>
         {planner && <>
           <p className="mt-2 text-soft">{mine.length ? `${done} of ${plural(mine.length, 'item')} done today.` : 'Nothing is planned for today yet.'}</p>
           <div className="mt-5 flex items-center justify-between"><h2 className="text-[17px] font-semibold">Today’s priorities</h2><Button kind="text" icon={Plus} onClick={() => editTask()}>Add</Button></div>
@@ -58,7 +58,7 @@ const FiguresWidget = ({ ws }: { ws: Workspace }) => {
     { label: 'Completed this week', value: tasks.filter((t) => (t.completedAt ?? '') >= week).length, note: 'Since Monday', onClick: () => go('planner') },
     { label: 'Active goals', value: activeGoals(ws).length, note: `${ws.goals.length - activeGoals(ws).length} completed`, onClick: () => go('goals') },
     { label: 'Habits kept', value: h.rate + '%', note: `${h.done} of ${h.due} in 7 days`, onClick: () => go('habits') },
-    ...(hasModule(me, 'finance') ? [{ label: 'Net cash this month', value: moneyShort(m.net, ws.currency), note: m.net >= 0 ? 'More in than out' : 'More out than in', tone: (m.net >= 0 ? 'good' : 'bad') as 'good' | 'bad', onClick: () => go('finance') }] : []),
+    ...(hasModule(me, 'finance') ? [{ label: 'Net cash this month', value: moneyShort(m.net, ws.currency), ...netNote(m.net), onClick: () => go('finance') }] : []),
   ]} />;
 };
 
@@ -120,7 +120,7 @@ const Projects = ({ ws }: { ws: Workspace }) => {
   const ps = ws.projects.filter((p) => p.status === 'active' || p.status === 'on-hold').sort((a, b) => a.deadline.localeCompare(b.deadline)).slice(0, 5);
   return (
     <Panel flush title="Business project progress" className="h-full" action={<More to="projects" />}>
-      {ps.length ? <ul>{ps.map((p) => { const v = projectProgress(ws, p); return <li key={p.id}><a href={'#project--' + p.id} className="row-hover block px-5 py-3"><span className="mb-2 flex items-start justify-between gap-3"><span className="leading-snug">{p.name}<span className="block text-[13px] text-mute">{ws.businesses.find((b) => b.id === p.businessId)?.name ?? 'Personal'} · due {relMid(p.deadline)}</span></span><span className="text-sm">{v}%</span></span><Bar value={v} label={p.name} /></a></li>; })}</ul>
+      {ps.length ? <ul>{ps.map((p) => { const v = projectProgress(ws, p); return <li key={p.id}><a href={'#project--' + p.id} className="row-hover block px-5 py-3"><span className="mb-2 flex items-start justify-between gap-3"><span className="leading-snug">{p.name}<span className="block text-[13px] text-mute">{ws.businesses.find((b) => b.id === p.businessId)?.name ?? 'Personal'} · due {relMid(p.deadline)}</span></span><span className="flex-none text-sm">{v}%</span></span><Bar value={v} label={p.name} /></a></li>; })}</ul>
         : <Empty icon={Check} title="No active projects" body="Projects you start appear here with their progress." action={<Button onClick={() => editProject()}>Add a project</Button>} />}
     </Panel>
   );

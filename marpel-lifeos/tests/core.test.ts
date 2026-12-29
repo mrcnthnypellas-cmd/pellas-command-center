@@ -147,3 +147,36 @@ describe('themes', () => {
     expect(s().ws?.theme).toBe('blush');
   });
 });
+
+describe('found in testing', () => {
+  const at = (dueDate: string, x: Partial<Task> = {}) => ({ ...buildSample('u', 'owner').tasks[0], id: 'r', title: 'Rent', stage: 'todo', recurrence: 'monthly', dueDate, ...x }) as Task;
+  it('keeps a monthly task on its day after a short month', () => {
+    let list = [at('2027-01-31')];
+    const dates = [];
+    for (let i = 0; i < 3; i++) {
+      const open = list.find((t) => t.stage === 'todo')!;
+      list = setStage(list, open.id, 'done', open.dueDate);
+      dates.push(list.find((t) => t.stage === 'todo')!.dueDate);
+    }
+    expect(dates).toEqual(['2027-02-28', '2027-03-31', '2027-04-30']);
+    expect(projectsOnto(at('2027-02-28', { monthDay: 30 }), '2027-03-30')).toBe(true);
+    expect(projectsOnto(at('2027-03-15', { monthDay: 31 }), '2027-04-15')).toBe(true);
+  });
+  it('takes back the next occurrence when a recurring task is reopened', () => {
+    const done = setStage([at('2027-01-05')], 'r', 'done', '2027-01-05');
+    expect(done).toHaveLength(2);
+    const back = setStage(done, 'r', 'todo', '2027-01-05');
+    expect(back.map((t) => t.id)).toEqual(['r']);
+  });
+  it('restores its own backups and refuses damaged ones without touching records', () => {
+    signIn('admin');
+    const before = JSON.stringify(s().ws);
+    expect(s().importWorkspace(before)).toBeNull();
+    expect(JSON.stringify(s().ws)).toBe(before);
+    const w = JSON.parse(before);
+    for (const bad of ['{"version":1,"goals":[null]}', '{"version":1,"goals":[{"id":"x"}]}', '{"version":1,"goals":[],"wellness":{}}',
+      JSON.stringify({ ...w, transactions: [{ ...w.transactions[0], amount: 'abc' }] }), JSON.stringify({ ...w, tasks: [{ ...w.tasks[0], dueDate: 'soon' }] })])
+      expect(s().importWorkspace(bad)).toMatch(/problem in/);
+    expect(JSON.stringify(s().ws)).toBe(before);
+  });
+});

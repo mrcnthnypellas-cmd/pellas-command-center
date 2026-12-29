@@ -3,7 +3,7 @@ import { ArrowUp, Check, Trash2 } from 'lucide-react';
 import type { CoachAction, CoachMessage, Note, Task } from '@/types';
 import { coach, SUGGESTED } from '@/services/coach';
 import { today } from '@/lib/dates';
-import { cx, plural, uid } from '@/lib/util';
+import { cx, firstName, plural, uid } from '@/lib/util';
 import { store, useMe, useWs } from '@/state/store';
 import { askConfirm, go, toast } from '@/state/ui';
 import { Button, Mark, Page, Tag } from '@/components/ui';
@@ -44,7 +44,7 @@ export const Coach = () => {
       <div className="panel mx-auto flex min-h-[calc(100dvh-300px)] max-w-[900px] flex-col">
         <div className="flex-1 space-y-6 p-5 sm:p-7">
           {empty && (
-            <div className="py-4"><Mark size={52} /><h2 className="mt-5 font-display text-[28px] leading-tight">What needs a clear head, {me.name.split(' ')[0]}?</h2><p className="mt-2 max-w-lg text-soft">Ask about your day, goals, projects or money. Answers come from what you have recorded.</p>
+            <div className="py-4"><Mark size={52} /><h2 className="mt-5 font-display text-[28px] leading-tight">What needs a clear head, {firstName(me.name)}?</h2><p className="mt-2 max-w-lg text-soft">Ask about your day, goals, projects or money. Answers come from what you have recorded.</p>
               <div className="mt-6 grid gap-2 sm:grid-cols-2">{SUGGESTED.map((s) => <button key={s} type="button" onClick={() => ask(s)} className="min-h-12 rounded-xl border border-line bg-raised px-4 py-2.5 text-left transition-colors hover:border-gold hover:text-champagne">{s}</button>)}</div></div>
           )}
           <div role="log" aria-live="polite" className="space-y-6">

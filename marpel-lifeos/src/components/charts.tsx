@@ -21,7 +21,7 @@ export const useSize = () => {
 
 const Legend = ({ series }: { series: Series[] }) => (
   <ul className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-soft">
-    {series.map((s) => <li key={s.name} className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-[3px]" style={{ background: s.color }} />{s.name}</li>)}
+    {series.map((s) => <li key={s.name} className="flex items-center gap-2"><i className="h-2.5 w-2.5 flex-none rounded-[3px]" style={{ background: s.color }} /><span>{s.name}</span></li>)}
   </ul>
 );
 

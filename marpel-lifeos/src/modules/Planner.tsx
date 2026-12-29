@@ -54,7 +54,7 @@ const DayGrid = ({ date, tasks }: { date: string; tasks: Task[] }) => {
               t.stage === 'done' ? 'border-line bg-raised text-mute line-through' : t.priority === 'critical' ? 'border-bad/60 bg-crit hover:bg-crit2' : t.kind === 'event' ? 'border-champagne/70 bg-event hover:bg-event2' : 'border-gold/45 bg-block hover:bg-block2')}
             style={{ top: y(a) + 1, height: ((b - a) / 60) * HOUR - 3, left: `${(col / of) * 100}%`, width: `calc(${100 / of}% - 4px)` }}>
             <span className="block truncate text-sm font-medium">{t.title}</span>
-            <span className="block truncate text-[13px] opacity-75">{fmtTime(t.startTime)} to {fmtTime(fromMinutes(b))}</span>
+            <span className="block truncate text-[13px]">{fmtTime(t.startTime)} to {fmtTime(fromMinutes(b))}</span>
           </button>
         ))}
         {date === today() && now >= start * 60 && <div className="absolute -left-2 right-0 border-t-2 border-champagne" style={{ top: y(now) }}><i className="absolute -top-[5px] -left-1 h-2 w-2 rounded-full bg-champagne" /></div>}
@@ -76,7 +76,7 @@ const DayView = () => {
       </Panel>
       <div className="space-y-5 max-xl:order-first">
         <Panel flush title="Without a time" action={<Button kind="text" onClick={() => editTask({ preset: { dueDate: d } })}>Add</Button>}>
-          <TaskList tasks={loose} showDate={false} empty="Every task on this day has a time block." />
+          <TaskList tasks={loose} showDate={false} empty={tasks.length ? 'Every task on this day has a time block.' : 'Nothing is planned for this day.'} />
           {ghosts.length > 0 && <div className="border-t border-line px-5 pt-3 pb-2 text-sm text-mute"><p className="mb-1 flex items-center gap-2"><Repeat size={14} />Also repeats on this day</p>{ghosts.map((t) => <p key={t.id}>{t.title}{t.startTime && `, ${fmtTime(t.startTime)}`}</p>)}</div>}
         </Panel>
         {late.length > 0 && (

@@ -83,7 +83,7 @@ export const Bar = ({ value, color = 'var(--color-gold)', label, thick }: { valu
 const tones = { neutral: 'text-soft border-rule', gold: 'text-champagne border-gold/50', good: 'text-good border-good/40', warn: 'text-warn border-warn/40', bad: 'text-bad border-bad/45' };
 export type Tone = keyof typeof tones;
 export const Tag = ({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) => (
-  <span className={cx('inline-flex flex-none items-center gap-1 rounded-full border px-2.5 py-0.5 text-[13px] leading-5 whitespace-nowrap', tones[tone])}>{children}</span>
+  <span className={cx('inline-flex max-w-full flex-none items-center gap-1 overflow-hidden rounded-full border px-2.5 py-0.5 text-[13px] leading-5 whitespace-nowrap', tones[tone])}>{children}</span>
 );
 const prioTone: Record<Priority, Tone> = { critical: 'bad', high: 'warn', medium: 'neutral', low: 'neutral' };
 export const PriorityTag = ({ p }: { p: Priority }) => <Tag tone={prioTone[p]}>{labelOf(PRIORITIES, p)}</Tag>;

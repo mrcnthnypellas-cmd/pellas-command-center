@@ -61,7 +61,7 @@ html, body, #root { height: 100%; }
 body {
   margin: 0; background: var(--color-base); color: var(--color-ink);
   font: 15.5px/1.5 var(--font-sans); font-variant-numeric: tabular-nums;
-  -webkit-font-smoothing: antialiased; overflow-x: clip; -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased; overflow-x: clip; overflow-wrap: break-word; -webkit-tap-highlight-color: transparent;
 }
 h1, h2, h3 { text-wrap: balance; }
 button, summary, label[for], select { cursor: pointer; }

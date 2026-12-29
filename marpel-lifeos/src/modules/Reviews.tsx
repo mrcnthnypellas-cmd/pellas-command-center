@@ -62,7 +62,7 @@ export const Reviews = () => {
       <div className="grid items-start gap-5 xl:grid-cols-[1.15fr_1fr]">
         <Form key={type + period} type={type} period={period} />
         <div className="space-y-5">
-          <Panel title="Goals that progressed">{moved.length ? <ul className="space-y-2.5">{moved.slice(0, 6).map(({ g, gain }) => <li key={g.id} className="flex justify-between gap-4"><a href={'#goal--' + g.id} className="hover:text-champagne">{g.title}</a><span className="whitespace-nowrap text-good">+{gain} points</span></li>)}</ul> : <p className="text-sm text-mute">No goal progress was recorded in this period.</p>}</Panel>
+          <Panel title="Goals that progressed">{moved.length ? <ul className="space-y-2.5">{moved.slice(0, 6).map(({ g, gain }) => <li key={g.id} className="flex justify-between gap-4"><a href={'#goal--' + g.id} className="hover:text-champagne">{g.title}</a><span className="flex-none whitespace-nowrap text-good">+{gain} points</span></li>)}</ul> : <p className="text-sm text-mute">No goal progress was recorded in this period.</p>}</Panel>
           {weekly ? <>
             <Panel flush title={`Accomplished, ${done.length}`}><TaskList dense tasks={done.slice(0, 6)} empty="Nothing completed yet." /></Panel>
             <Panel flush title="Still open"><TaskList dense tasks={ws.tasks.filter((x) => x.kind === 'task' && isOpen(x) && x.dueDate <= end).slice(0, 6)} empty="Nothing left open. Well done." /></Panel>

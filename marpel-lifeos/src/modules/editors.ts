@@ -9,7 +9,8 @@ import {
 import { addDays, fmtDay, today } from '@/lib/dates';
 import { checklistProgress, withProgress } from '@/lib/metrics';
 import { setStage } from '@/lib/tasks';
-import { uid } from '@/lib/util';
+import { outstanding, savedFor } from '@/lib/finance';
+import { money, uid } from '@/lib/util';
 import { store } from '@/state/store';
 import { askConfirm, openForm, toast, useUi, type Field, type Values } from '@/state/ui';
 
@@ -241,7 +242,11 @@ export const editTx = ({ rec, preset }: Opts<Transaction> = {}) => {
       { name: 'description', label: 'Description', type: 'text', placeholder: 'What was it for?' },
     ],
     onSubmit: ({ inCat, exCat, payId, colId, ...v }) => {
-      const t = v.type;
+      const t = v.type, others = { ...ws(), transactions: ws().transactions.filter((x) => x.id !== base.id) };
+      const owed = w.obligations.find((x) => x.id === (t === 'debt-payment' ? payId : t === 'collection' ? colId : ''));
+      const pot = t === 'from-savings' && w.savingsGoals.find((x) => x.id === v.savingsGoalId);
+      if (owed && v.amount > outstanding(others, owed)) return `Only ${money(outstanding(others, owed), w.currency)} is left on ${owed.party}.`;
+      if (pot && v.amount > savedFor(others, pot)) return `${pot.name} only has ${money(Math.max(0, savedFor(others, pot)), w.currency)}.`;
       const category = t === 'expense' ? exCat : t === 'income' ? inCat : t.includes('savings') ? 'Savings' : t === 'collection' ? 'Collections' : 'Debt';
       put('transactions', {
         ...base, ...v, category, obligationId: t === 'debt-payment' ? payId : t === 'collection' ? colId : '', savingsGoalId: t.includes('savings') ? v.savingsGoalId : '',

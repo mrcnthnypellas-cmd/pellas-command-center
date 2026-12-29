@@ -10,10 +10,17 @@ const sym: Record<string, string> = { PHP: '₱', USD: '$', EUR: '€', GBP: '£
 export const CURRENCIES = Object.keys(sym).map((v) => ({ value: v, label: `${v} (${sym[v].trim()})` }));
 export const money = (v: number, cur = 'PHP') =>
   `${v < 0 ? '−' : ''}${sym[cur] ?? cur + ' '}${Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+/** "Ma. Concepcion Cruz" greets as "Ma. Concepcion", not "Ma.". */
+export const firstName = (name: string) => {
+  const w = name.trim().split(/\s+/);
+  return w[0].endsWith('.') && w[1] ? `${w[0]} ${w[1]}` : w[0];
+};
+export const netNote = (net: number): { note: string; tone?: 'good' | 'bad' } =>
+  net > 0 ? { note: 'More in than out', tone: 'good' } : net < 0 ? { note: 'More out than in', tone: 'bad' } : { note: 'In and out are equal' };
 export const moneyShort = (v: number, cur = 'PHP') => {
   const a = Math.abs(v);
-  const s = a >= 1e6 ? (a / 1e6).toFixed(a >= 1e7 ? 1 : 2).replace(/\.?0+$/, '') + 'M'
-    : a >= 1e4 ? Math.round(a / 1e3) + 'K'
-    : a >= 1e3 ? (a / 1e3).toFixed(1).replace(/\.0$/, '') + 'K' : String(Math.round(a));
+  const s = a >= 999500 ? (a / 1e6).toFixed(a >= 1e7 ? 1 : 2).replace(/\.?0+$/, '') + 'M'
+    : a >= 9950 ? Math.round(a / 1e3) + 'K'
+    : a >= 999.5 ? (a / 1e3).toFixed(1).replace(/\.0$/, '') + 'K' : String(Math.round(a));
   return `${v < 0 ? '−' : ''}${sym[cur] ?? cur + ' '}${s}`;
 };

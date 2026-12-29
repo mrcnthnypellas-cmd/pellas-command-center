@@ -4,7 +4,7 @@ import type { Obligation } from '@/types';
 import { TX_TYPES, labelOf } from '@/data/options';
 import { diffDays, fmtDate, fmtDay, fmtMonth, fmtMonthShort, monthKey, relMid, shiftMonth, today } from '@/lib/dates';
 import { byCategory, inMonth, isCashIn, monthlySeries, netWorth, outstanding, savedFor, summary } from '@/lib/finance';
-import { cx, money, moneyShort, pct, plural, sum } from '@/lib/util';
+import { cx, money, moneyShort, netNote, pct, plural, sum } from '@/lib/util';
 import { store, useWs } from '@/state/store';
 import { openForm, toast } from '@/state/ui';
 import { ChartPanel, RankBars } from '@/components/charts';
@@ -19,7 +19,7 @@ const Overview = ({ m }: { m: string }) => {
     <Figures items={[
       { label: 'Cash in', value: money(s.cashIn, cur), note: `${moneyShort(prev.cashIn, cur)} the month before` },
       { label: 'Cash out', value: money(s.cashOut, cur), note: `${moneyShort(prev.cashOut, cur)} the month before` },
-      { label: 'Net cash', value: money(s.net, cur), tone: s.net >= 0 ? 'good' : 'bad', note: s.net >= 0 ? 'More in than out' : 'More out than in' },
+      { label: 'Net cash', value: money(s.net, cur), ...netNote(s.net) },
       { label: 'Moved to savings', value: money(s.saved, cur), note: s.income ? `${pct(s.saved, s.income)}% of income` : undefined },
     ]} />
     <div className="grid gap-5 lg:grid-cols-2">

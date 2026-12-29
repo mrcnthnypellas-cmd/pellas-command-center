@@ -4,6 +4,7 @@ import { MODULES } from '@/types';
 import { seedUsers, seedActivity } from '@/data/seedUsers';
 import { buildSample, emptyWorkspace } from '@/data/seed';
 import { checkLogin, obscure } from '@/services/auth';
+import { readBackup } from '@/services/backup';
 import { requireAdmin, requireOwner } from '@/services/access';
 import { STORAGE_PREFIX, isDurable, storage, tabStorage } from '@/services/storage';
 import { uid } from '@/lib/util';
@@ -240,20 +241,10 @@ export const useStore = create<State>((set, get) => {
     importWorkspace(raw) {
       const u = me();
       if (!u) return 'Sign in first.';
-      try {
-        const d = JSON.parse(raw);
-        const base = emptyWorkspace(u.id);
-        if (d?.version !== 1 || !Array.isArray(d.goals)) return 'This is not a LifeOS backup.';
-        for (const k of Object.keys(base) as (keyof Workspace)[]) {
-          const want = base[k], got = d[k];
-          if (got !== undefined && (typeof got !== typeof want || Array.isArray(got) !== Array.isArray(want))) return `The backup has a problem in "${k}".`;
-        }
-        const clean = Object.fromEntries(Object.keys(base).map((k) => [k, d[k] ?? base[k as keyof Workspace]]));
-        setWs({ ...(clean as unknown as Workspace), ownerId: u.id });
-        return null;
-      } catch {
-        return 'This text is not valid backup data.';
-      }
+      const r = readBackup(raw, u.id);
+      if ('error' in r) return r.error;
+      setWs(r.ws);
+      return null;
     },
     resetDemo() {
       requireAdmin(me());

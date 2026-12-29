@@ -29,7 +29,7 @@ export const Goals = () => {
       <Figures items={[
         { label: 'Active goals', value: active.length },
         { label: 'Average progress', value: (active.length ? Math.round(sum(active, (g) => g.progress) / active.length) : 0) + '%' },
-        { label: 'Behind pace', value: behind, note: behind ? 'Needs attention' : 'All on track', tone: behind ? 'warn' : 'good' },
+        { label: 'Behind pace', value: behind, note: behind ? 'Needs attention' : activeGoals(ws).length ? 'All on track' : 'No active goals', tone: behind ? 'warn' : activeGoals(ws).length ? 'good' : undefined },
         { label: 'Completed', value: ws.goals.length - active.length, note: `${pct(ws.goals.length - active.length, ws.goals.length)}% of all goals` },
       ]} />
       <div className="grid items-start gap-5 xl:grid-cols-[1fr_330px]">

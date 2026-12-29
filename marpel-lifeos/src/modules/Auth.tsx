@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { DEMO } from '@/data/seedUsers';
 import type { Task } from '@/types';
 import { fmtTime, fromMinutes } from '@/lib/dates';
+import { firstName } from '@/lib/util';
 import { emailProblem, passwordProblem } from '@/services/auth';
 import { store, useStore } from '@/state/store';
 import { go, toast, useRoute } from '@/state/ui';
@@ -72,7 +73,7 @@ const Register = () => {
     if (r.error) return setErr({ email: r.error });
     if (r.pending) return setPending(true);
     go('dashboard');
-    toast(`Welcome, ${v.name.trim().split(' ')[0]}`);
+    toast(`Welcome, ${firstName(v.name)}`);
   };
   if (pending) return (<><h1 className="font-display text-[34px] leading-tight">Waiting for approval</h1><p className="mt-3 text-soft">Your account was created. You can sign in once an administrator activates it.</p><a href="#sign-in" className="btn btn-line mt-6">Back to sign in</a></>);
   if (!allow) return (<><h1 className="font-display text-[34px] leading-tight">Registration is closed</h1><p className="mt-3 text-soft">The administrator is not accepting new accounts right now.</p><a href="#sign-in" className="btn btn-line mt-6">Back to sign in</a></>);

@@ -77,6 +77,19 @@ const FormDialog = ({ form }: { form: FormSpec }) => {
   const cancel = async () => {
     if (!dirty.current || (await askConfirm('Discard your changes?', 'What you typed in this form has not been saved.', 'Discard'))) close();
   };
+  // Back on a phone closes the form. With unsaved text it returns to the form's page and asks first.
+  const back = useRef(cancel);
+  back.current = cancel;
+  useEffect(() => {
+    let returning = false;
+    const onHash = () => {
+      if (returning) { returning = false; return; }
+      if (dirty.current) { returning = true; window.history.forward(); }
+      back.current();
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   const shown = form.fields.filter((f) => !f.show || f.show(v));
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
