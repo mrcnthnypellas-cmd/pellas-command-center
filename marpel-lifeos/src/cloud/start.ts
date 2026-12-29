@@ -1,6 +1,7 @@
 /** Connects the store to the server: real sign-in, private records, admin tools. Loaded only in cloud builds. */
 import { createClient, type AuthError, type Session } from '@supabase/supabase-js';
 import { loginEmail } from '@/services/auth';
+import { greet } from '@/lib/voice';
 import type { ActivityEntry, ModuleId, PlatformSettings, User } from '@/types';
 import { buildSample, emptyWorkspace } from '@/data/seed';
 import { passwordProblem } from '@/services/auth';
@@ -161,8 +162,13 @@ const shut = async (message?: string) => {
   if (message) toast(message);
 };
 
-const open = async (session: Session): Promise<string | null> => {
+/** `logged` is there when the person just signed in, and settles once that is in the activity log. */
+const open = async (session: Session, logged?: Promise<unknown>): Promise<string | null> => {
   const id = session.user.id;
+  // Records and settings start loading together with the profile. An account that may not open gets none, and what came is dropped.
+  const fresh = new Sync(emptyWorkspace(id), transport(id), (ws) => { if (sync === fresh && state().sessionId === id) set({ ws }); });
+  const loading = Promise.all([fresh.load(), loadPlatform()]);
+  loading.catch(() => {});
   const profile = await readProfile(id);
   if (!profile || profile.status !== 'active') {
     await db.auth.signOut({ scope: 'local' });
@@ -170,21 +176,18 @@ const open = async (session: Session): Promise<string | null> => {
   }
   set({ choosing: !!profile.mustChange });
   if (profile.mustChange) return null;
-  const fresh = new Sync(emptyWorkspace(id), transport(id), (ws) => { if (sync === fresh && state().sessionId === id) set({ ws }); });
+  if (logged) greet(profile.name);
   sync = fresh;
   set({ users: [profile] });
-  await fresh.load();
+  await loading;
   if (sync !== fresh) return null;
   set({ sessionId: id, ws: fresh.current });
-  await loadPlatform();
+  await logged;
   await loadAdmin();
   later(POLL);
   return null;
 };
-const enter = async (session: Session) => {
-  await call('log_session', { p_event: 'in' });
-  return open(session);
-};
+const enter = (session: Session) => open(session, call('log_session', { p_event: 'in' }).catch(() => {}));
 
 // Email links ------------------------------------------------------------------------------------
 const home = () => location.origin + location.pathname;

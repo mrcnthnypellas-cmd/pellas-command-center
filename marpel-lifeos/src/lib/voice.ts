@@ -5,6 +5,8 @@ import { firstName } from './util';
 const KEY = 'lifeos-voice-off';
 const speech = typeof window !== 'undefined' && 'SpeechSynthesisUtterance' in window ? window.speechSynthesis : undefined;
 
+speech?.getVoices(); // Asking early makes the browser load them before they are needed.
+
 export const canSpeak = !!speech;
 export const voiceOn = () => { try { return localStorage.getItem(KEY) === null; } catch { return true; } };
 export const setVoice = (on: boolean) => { try { if (on) localStorage.removeItem(KEY); else localStorage.setItem(KEY, '1'); } catch { /* storage blocked: stays on */ } };

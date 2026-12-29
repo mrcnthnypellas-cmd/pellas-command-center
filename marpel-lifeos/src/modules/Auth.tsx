@@ -77,7 +77,7 @@ const Choose = () => {
     const x = passwordProblem(pw) ?? (pw !== again ? 'The passwords do not match.' : await store().choosePassword(pw));
     if (x) return setErr(x);
     const s = store(), me = s.users.find((u) => u.id === s.sessionId);
-    if (me) { go('dashboard'); toast('Your account is ready'); greet(me.name); }
+    if (me) { go('dashboard'); toast('Your account is ready'); }
   }); };
   return (<>
     <h1 className="font-display text-[34px] leading-tight">Choose your password</h1>
@@ -101,7 +101,7 @@ const Login = () => {
     if (store().choosing) return;
     const me = store().users.find((u) => u.id === store().sessionId);
     go(me?.role === 'admin' ? 'admin' : 'dashboard');
-    if (me) greet(me.name);
+    if (me && !CLOUD) greet(me.name);
   }); };
   if (step === 'verify') return <Verify email={email} password={pw} sample={false} onPending={() => setStep('wait')} />;
   if (step === 'wait') return <Waiting />;
