@@ -7,7 +7,7 @@ import { FUTURE_PLANS } from '@/future/subscription';
 import { THEMES } from '@/data/themes';
 import { MODULE_LABEL } from '@/nav';
 import { MODULES } from '@/types';
-import { passwordProblem } from '@/services/auth';
+import { loginName, passwordProblem } from '@/services/auth';
 import { CLOUD } from '@/cloud/config';
 import { hasModule, store, useMe, useWs } from '@/state/store';
 import { askConfirm, go, openForm, toast } from '@/state/ui';
@@ -48,7 +48,7 @@ export const Profile = () => {
       <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
         <Panel><div className="flex items-center gap-5"><Avatar name={me.name} size={84} /><div><h2 className="font-display text-[26px] leading-tight">{me.name}</h2><p className="text-soft">{me.headline || 'Add a headline'}</p></div></div>
           {me.bio && <p className="mt-5 text-soft">{me.bio}</p>}
-          <dl className="mt-5 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">{[['Email', me.email], ['Phone', me.phone || 'Not set'], ['Location', me.location || 'Not set'], ['Member since', fmtDate(stampDay(me.createdAt))]].map(([l, v]) => <div key={l}><dt className="text-sm text-mute">{l}</dt><dd className="break-words">{v}</dd></div>)}</dl></Panel>
+          <dl className="mt-5 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">{[[me.email === loginName(me.email) ? 'Email' : 'Username', loginName(me.email)], ['Phone', me.phone || 'Not set'], ['Location', me.location || 'Not set'], ['Member since', fmtDate(stampDay(me.createdAt))]].map(([l, v]) => <div key={l}><dt className="text-sm text-mute">{l}</dt><dd className="break-words">{v}</dd></div>)}</dl></Panel>
         <div className="space-y-5">
           <Panel title="Account status"><div className="flex flex-wrap gap-2"><Tag tone="good">Active</Tag><Tag tone="gold">{me.role === 'admin' ? 'Super Admin' : 'Subscriber'}</Tag><Tag>{CLOUD ? 'Test access, no billing' : 'Prototype access, no billing'}</Tag></div><p className="mt-4 text-sm text-mute">Last sign-in {fmtStamp(me.lastActiveAt)}</p><p className="mt-4 text-sm text-soft">Your modules: {MODULES.filter((m) => hasModule(me, m)).map((m) => MODULE_LABEL[m]).join(', ')}.</p></Panel>
           <Panel title="Security"><Button onClick={password}>Change password</Button><p className="mt-3 text-sm text-mute">{CLOUD ? 'Changing it signs you out on every other device.' : 'Sign-in here is simulated. Real accounts will use server-side security.'}</p>{me.passwordResetAt && <p className="mt-3 text-sm text-soft">An administrator last reset your password on {fmtStamp(me.passwordResetAt)}.</p>}</Panel>

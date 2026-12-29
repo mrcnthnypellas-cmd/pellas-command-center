@@ -23,6 +23,19 @@ export const passwordProblem = (p: string) =>
 export const emailProblem = (e: string) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim()) ? null : 'Enter a valid email address.';
 
+/**
+ * People whose account an administrator made sign in with a username. The sign-in server only knows email addresses, so
+ * a username is stored as one under a domain that can never exist (.invalid is reserved), and never receives anything.
+ */
+const NO_MAIL = '@user.invalid';
+export const loginEmail = (v: string) => { const x = v.trim().toLowerCase(); return x.includes('@') ? x : x + NO_MAIL; };
+export const loginName = (email: string) => email.endsWith(NO_MAIL) ? email.slice(0, -NO_MAIL.length) : email;
+export const usernameProblem = (v: string) => {
+  const x = v.trim().toLowerCase();
+  return x.length < 3 || x.length > 30 ? 'Use 3 to 30 characters for the username.'
+    : !/^[a-z0-9]+([._-][a-z0-9]+)*$/.test(x) ? 'Use only letters and numbers in the username. A dot, dash or underscore may go between them.' : null;
+};
+
 export type LoginResult = { ok: true; user: User } | { ok: false; error: string };
 
 export const checkLogin = (users: User[], email: string, password: string): LoginResult => {

@@ -50,7 +50,7 @@ interface State {
 
   createUser(d: Partial<User> & { name: string; email: string; password: string }): Answer<string | null>;
   /** Cloud builds: the server makes a temporary password, shown to the admin once. */
-  openAccount(d: { name: string; email: string; modules: ModuleId[] }): Answer<{ error?: string; password?: string }>;
+  openAccount(d: { name: string; username: string; modules: ModuleId[] }): Answer<{ error?: string; password?: string }>;
   resetUserPassword(id: string): Answer<{ error?: string; password?: string }>;
   choosePassword(password: string): Answer<string | null>;
   updateUser(id: string, d: Partial<Omit<User, 'id' | 'passcode'>>, note?: string): Answer<string | null>;

@@ -1,3 +1,4 @@
+import { loginEmail, loginName, usernameProblem } from '@/services/auth';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addDays, addMonths, startOfWeek, today } from '@/lib/dates';
 import { projectsOnto, setStage } from '@/lib/tasks';
@@ -179,5 +180,17 @@ describe('found in testing', () => {
       JSON.stringify({ ...w, transactions: [{ ...w.transactions[0], amount: 'abc' }] }), JSON.stringify({ ...w, tasks: [{ ...w.tasks[0], dueDate: 'soon' }] })])
       expect(s().importWorkspace(bad)).toMatch(/problem in/);
     expect(JSON.stringify(s().ws)).toBe(before);
+  });
+});
+
+describe('usernames', () => {
+  it('round-trip through the address the sign-in server stores, and leave real emails alone', () => {
+    expect(loginEmail(' Jamee ')).toBe('jamee@user.invalid');
+    expect(loginName('jamee@user.invalid')).toBe('jamee');
+    expect(loginName(loginEmail('Owner@Example.com'))).toBe('owner@example.com');
+  });
+  it('refuse what the server could not store', () => {
+    for (const bad of ['', 'ab', 'ju an', 'a@b.com', '.ana', 'ana..b', 'ana-', 'niña', 'x'.repeat(31)]) expect(usernameProblem(bad)).not.toBeNull();
+    for (const good of ['jamee', 'Jamee', 'ana.cruz', 'ana_2']) expect(usernameProblem(good)).toBeNull();
   });
 });

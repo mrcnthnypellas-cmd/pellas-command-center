@@ -105,7 +105,7 @@ const Login = () => {
   return (<>
     <h1 className="font-display text-[34px] leading-tight">Sign in</h1>
     <form className="mt-6 space-y-4" noValidate onSubmit={(e) => { e.preventDefault(); enter(email, pw); }}>
-      <Text id="login-email" label="Email" type="email" autoComplete="username" value={email} onChange={(e) => { setEmail(e.target.value); setErr(''); }} />
+      <Text id="login-email" label={CLOUD ? 'Username or email' : 'Email'} type={CLOUD ? 'text' : 'email'} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={(e) => { setEmail(e.target.value); setErr(''); }} />
       <Text id="login-pw" label="Password" type="password" autoComplete="current-password" value={pw} onChange={(e) => { setPw(e.target.value); setErr(''); }} error={err} />
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <label className="flex min-h-11 cursor-pointer items-center gap-2.5"><input type="checkbox" className="h-5 w-5" checked={keep} onChange={(e) => setKeep(e.target.checked)} />Keep me signed in</label>
@@ -195,7 +195,7 @@ const Forgot = () => {
         <Gold busy={busy}>Change password</Gold>
       </> : step === 2 && LINKS ? <p className="text-soft">If <b className="break-all text-ink">{email}</b> has an account, a link is on its way to it. Open the link to choose a new password.</p> : step === 1 ? <>
         <p className="text-soft">Enter your account email to get a reset {LINKS ? 'link' : 'code'}.</p>
-        {CLOUD && <p className="text-soft">Did an administrator create your account? Ask them to reset your password instead.</p>}
+        {CLOUD && <p className="text-soft">If you sign in with a username, ask the administrator to reset your password instead.</p>}
         <Text id="fp-email" label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={err} />
         <Gold busy={busy}>Get reset {LINKS ? 'link' : 'code'}</Gold>
       </> : <>

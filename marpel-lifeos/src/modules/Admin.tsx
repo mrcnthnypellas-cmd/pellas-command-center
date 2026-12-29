@@ -5,7 +5,7 @@ import { MODULES } from '@/types';
 import { MODULE_LABEL } from '@/nav';
 import { fmtDate, fmtDay, fmtStamp, stampDay, today, addDays, startOfWeek } from '@/lib/dates';
 import { cx, plural } from '@/lib/util';
-import { emailProblem, passwordProblem } from '@/services/auth';
+import { emailProblem, loginName, passwordProblem, usernameProblem } from '@/services/auth';
 import { CLOUD } from '@/cloud/config';
 import { store, useMe, useStore } from '@/state/store';
 import { askConfirm, go, openForm, toast } from '@/state/ui';
@@ -19,8 +19,8 @@ const moduleOptions = MODULES.filter((m) => m !== 'dashboard').map((m) => ({ val
 const say = (err: string | null, ok: string) => toast(err ?? ok);
 
 /** The only time the temporary password is shown. If it is lost, a reset makes a new one. */
-const handOver = (title: string, email: string, password: string) => openForm({
-  title, submit: 'Copy and close', values: { t: `MARPEL LIFEOS\n${location.origin}\n\nEmail: ${email}\nTemporary password: ${password}\n\nYou will choose your own password when you sign in.` },
+const handOver = (title: string, login: string, password: string) => openForm({
+  title, submit: 'Copy and close', values: { t: `MARPEL LIFEOS\n${location.origin}\n\nUsername: ${loginName(login)}\nTemporary password: ${password}\n\nYou will choose your own password when you sign in.` },
   fields: [{ name: 't', label: 'Send this to them', type: 'textarea', rows: 8, help: 'This is shown only once. After they choose their own password, this one stops working and you no longer know theirs.' }],
   onSubmit: async (v) => { try { await navigator.clipboard.writeText(v.t); toast('Copied. Paste it in your message to them.'); } catch { return 'Your browser did not allow copying. Select the text and copy it.'; } },
 });
@@ -30,9 +30,9 @@ const resetPassword = async (u: User) => {
   if (r.password) handOver(`New password for ${u.name}`, u.email, r.password); else toast(r.error!);
 };
 const newAccount = () => openForm({
-  title: 'Create user', submit: 'Create account', values: { name: '', email: '', modules: store().platform.defaultModules },
-  fields: [{ name: 'name', label: 'Full name', type: 'text', required: true, half: true }, { name: 'email', label: 'Email', type: 'email', required: true, half: true, help: 'They sign in with this. LifeOS does not send anything to it.' }, { name: 'modules', label: 'Module access', type: 'multi', options: moduleOptions }],
-  onSubmit: async (v) => { const e = emailProblem(v.email); if (e) return e; const r = await store().openAccount(v as never); if (!r.password) return r.error; handOver(`${v.name} can sign in now`, v.email.toLowerCase(), r.password); },
+  title: 'Create user', submit: 'Create account', values: { name: '', username: '', modules: store().platform.defaultModules },
+  fields: [{ name: 'name', label: 'Full name', type: 'text', required: true, half: true }, { name: 'username', label: 'Username', type: 'text', required: true, half: true, placeholder: 'jamee', help: 'They sign in with this. No spaces.' }, { name: 'modules', label: 'Module access', type: 'multi', options: moduleOptions }],
+  onSubmit: async (v) => { const e = usernameProblem(v.username); if (e) return e; const r = await store().openAccount(v as never); if (!r.password) return r.error; handOver(`${v.name} can sign in now`, v.username.toLowerCase(), r.password); },
 });
 const createUser = () => CLOUD ? newAccount() : openForm({
   title: 'New account', submit: 'Create account', values: { name: '', email: '', password: '', role: 'subscriber', status: 'active', modules: store().platform.defaultModules },
@@ -74,7 +74,7 @@ export const AdminHome = () => {
       <Figures items={[
         { label: 'Total users', value: users.length, onClick: () => go('users') }, { label: 'Active', value: count('active') }, { label: 'Inactive', value: count('inactive') }, { label: 'Suspended', value: count('suspended') }, { label: 'New in 30 days', value: fresh.length },
       ]} />
-      {waiting.length > 0 && <Panel flush title="Waiting for activation"><ul>{waiting.map((u) => <li key={u.id} className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-3"><Avatar name={u.name} /><span className="flex-1 basis-44">{u.name}<span className="block text-[13px] break-all text-mute">{u.email}, registered {fmtDay(stampDay(u.createdAt))}</span></span><Button onClick={() => setStatus(u, 'active')}>Activate</Button></li>)}</ul></Panel>}
+      {waiting.length > 0 && <Panel flush title="Waiting for activation"><ul>{waiting.map((u) => <li key={u.id} className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-3"><Avatar name={u.name} /><span className="flex-1 basis-44">{u.name}<span className="block text-[13px] break-all text-mute">{loginName(u.email)}, registered {fmtDay(stampDay(u.createdAt))}</span></span><Button onClick={() => setStatus(u, 'active')}>Activate</Button></li>)}</ul></Panel>}
       <div className="grid gap-5 lg:grid-cols-2">
         <ChartPanel title="Registered users" labels={weeks.map(fmtDay)} fmt={(n) => String(Math.round(n * 10) / 10)} series={[{ name: 'Users', color: 'var(--color-s1)', values: weeks.map((w) => users.filter((u) => stampDay(u.createdAt) <= addDays(w, 6)).length) }]} />
         <Panel flush title="Recently active" action={<a href="#users" className="btn btn-text">All users</a>}><ul>{recent.map((u) => <li key={u.id} className="flex items-center gap-3 px-5 py-2"><Avatar name={u.name} size={34} /><span className="flex-1">{u.name}</span><span className="text-[13px] text-mute">{fmtStamp(u.lastActiveAt)}</span></li>)}</ul></Panel>
@@ -92,7 +92,7 @@ const UserSheet = ({ u, onClose }: { u: User; onClose: () => void }) => {
   return (
     <Dialog label={u.name} onClose={onClose}>
       <div className="max-h-[88dvh] space-y-5 overflow-y-auto p-5 pb-[max(24px,env(safe-area-inset-bottom))] sm:p-6">
-        <div className="flex items-start gap-4"><Avatar name={u.name} size={56} /><div className="flex-1"><h2 className="font-display text-[24px] leading-tight">{u.name}</h2><p className="text-sm break-all text-soft">{u.email}</p><p className="mt-2 flex flex-wrap gap-2"><STag s={u.status} /><Tag tone={u.role === 'admin' ? 'gold' : 'neutral'}>{u.role === 'admin' ? 'Super Admin' : 'Subscriber'}</Tag>{u.mustChange && <Tag>Temporary password</Tag>}</p></div><Button onClick={onClose}>Close</Button></div>
+        <div className="flex items-start gap-4"><Avatar name={u.name} size={56} /><div className="flex-1"><h2 className="font-display text-[24px] leading-tight">{u.name}</h2><p className="text-sm break-all text-soft">{loginName(u.email)}</p><p className="mt-2 flex flex-wrap gap-2"><STag s={u.status} /><Tag tone={u.role === 'admin' ? 'gold' : 'neutral'}>{u.role === 'admin' ? 'Super Admin' : 'Subscriber'}</Tag>{u.mustChange && <Tag>Temporary password</Tag>}</p></div><Button onClick={onClose}>Close</Button></div>
         <dl className="grid grid-cols-2 gap-4 border-y border-line py-4">{[['Registered', fmtDate(stampDay(u.createdAt))], ['Last active', fmtStamp(u.lastActiveAt)], ['Phone', u.phone || 'Not set'], ['Location', u.location || 'Not set']].map(([l, v]) => <div key={l}><dt className="text-sm text-mute">{l}</dt><dd>{v}</dd></div>)}</dl>
         <div><p className="mb-2 text-sm text-mute">Module access</p><p>{u.role === 'admin' ? 'All modules' : u.modules.map((m) => MODULE_LABEL[m]).join(', ')}</p></div>
         {!self && <div className="flex gap-3 rounded-xl border border-line p-4 text-sm"><ShieldCheck size={20} className="flex-none text-gold" />{counts ? <p>Shared by the user: {Object.entries(counts).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(', ')}. The contents stay private.</p> : <p>Private records are closed to administrators. This user has not chosen to share record counts.</p>}</div>}
@@ -112,14 +112,14 @@ const UserSheet = ({ u, onClose }: { u: User; onClose: () => void }) => {
 export const AdminUsers = () => {
   const users = useStore((s) => s.users);
   const [q, setQ] = useState(''), [st, setSt] = useState(''), [role, setRole] = useState(''), [open, setOpen] = useState('');
-  const list = users.filter((u) => (!st || u.status === st) && (!role || u.role === role) && `${u.name} ${u.email} ${u.location}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const list = users.filter((u) => (!st || u.status === st) && (!role || u.role === role) && `${u.name} ${loginName(u.email)} ${u.location}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const cur = users.find((u) => u.id === open);
   return (
     <Page title="Users" sub={`${users.length} accounts`} actions={<AddButton onClick={createUser}>Create user</AddButton>}>
-      <div className="flex flex-wrap gap-2"><SearchBox value={q} onChange={setQ} placeholder="Search name, email or location" /><Select label="Status" value={st} onChange={setSt} options={[{ value: '', label: 'Any status' }, { value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }, { value: 'suspended', label: 'Suspended' }]} /><Select label="Role" value={role} onChange={setRole} options={[{ value: '', label: 'Any role' }, { value: 'subscriber', label: 'Subscribers' }, { value: 'admin', label: 'Super Admins' }]} /></div>
+      <div className="flex flex-wrap gap-2"><SearchBox value={q} onChange={setQ} placeholder="Search name, username or location" /><Select label="Status" value={st} onChange={setSt} options={[{ value: '', label: 'Any status' }, { value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }, { value: 'suspended', label: 'Suspended' }]} /><Select label="Role" value={role} onChange={setRole} options={[{ value: '', label: 'Any role' }, { value: 'subscriber', label: 'Subscribers' }, { value: 'admin', label: 'Super Admins' }]} /></div>
       <Panel flush className="pt-1">
         {list.length ? <table className="data"><thead><tr><th>User</th><th className="max-md:hidden">Role</th><th>Status</th><th className="max-lg:hidden">Registered</th><th className="max-md:hidden">Last active</th><th /></tr></thead>
-          <tbody>{list.map((u) => <tr key={u.id} className="row-hover cursor-pointer" onClick={() => setOpen(u.id)}><td><span className="flex items-center gap-3"><span className="max-sm:hidden"><Avatar name={u.name} /></span><span><b className="font-semibold">{u.name}</b><span className="block text-[13px] break-all text-mute">{u.email}</span></span></span></td><td className="max-md:hidden">{u.role === 'admin' ? 'Super Admin' : 'Subscriber'}</td><td><STag s={u.status} /></td><td className="max-lg:hidden">{fmtDate(stampDay(u.createdAt))}</td><td className="max-md:hidden">{fmtStamp(u.lastActiveAt)}</td><td className="w-12 p-0!"><IconButton icon={MoreHorizontal} label={`Manage ${u.name}`} onClick={() => setOpen(u.id)} /></td></tr>)}</tbody></table>
+          <tbody>{list.map((u) => <tr key={u.id} className="row-hover cursor-pointer" onClick={() => setOpen(u.id)}><td><span className="flex items-center gap-3"><span className="max-sm:hidden"><Avatar name={u.name} /></span><span><b className="font-semibold">{u.name}</b><span className="block text-[13px] break-all text-mute">{loginName(u.email)}</span></span></span></td><td className="max-md:hidden">{u.role === 'admin' ? 'Super Admin' : 'Subscriber'}</td><td><STag s={u.status} /></td><td className="max-lg:hidden">{fmtDate(stampDay(u.createdAt))}</td><td className="max-md:hidden">{fmtStamp(u.lastActiveAt)}</td><td className="w-12 p-0!"><IconButton icon={MoreHorizontal} label={`Manage ${u.name}`} onClick={() => setOpen(u.id)} /></td></tr>)}</tbody></table>
           : <Empty icon={UsersIcon} title="No users match" body="Try another name or status." />}
       </Panel>
       {cur && <UserSheet u={cur} onClose={() => setOpen('')} />}

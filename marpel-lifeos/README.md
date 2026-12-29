@@ -56,7 +56,7 @@ What holds, enforced in the database and not only in the app:
 
 ### Accounts made by the administrator
 
-Users, Create user: LifeOS shows a temporary password once, to send to the person. No email is sent. They sign in with it and must choose their own. If it is lost or a password is forgotten, open the person and choose Reset password. To stop everyone else from registering, switch off "Allow new registrations" in Platform settings.
+Users, Create user: LifeOS shows a temporary password once, to send to the person. The person signs in with a username (stored as `name@user.invalid`, which can never receive mail) and that password, and must then choose their own. If it is lost or a password is forgotten, open the person and choose Reset password. To stop everyone else from registering, switch off "Allow new registrations" in Platform settings.
 
 What to know:
 

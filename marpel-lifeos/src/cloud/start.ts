@@ -1,5 +1,6 @@
 /** Connects the store to the server: real sign-in, private records, admin tools. Loaded only in cloud builds. */
 import { createClient, type AuthError, type Session } from '@supabase/supabase-js';
+import { loginEmail } from '@/services/auth';
 import type { ActivityEntry, ModuleId, PlatformSettings, User } from '@/types';
 import { buildSample, emptyWorkspace } from '@/data/seed';
 import { passwordProblem } from '@/services/auth';
@@ -43,7 +44,7 @@ const attempt = async (f: () => Promise<unknown>): Promise<string | null> => {
   try { await f(); return null; } catch (e) { return e instanceof Error ? e.message : OFFLINE; }
 };
 const authMessage = (e: AuthError) => {
-  if (e.code === 'invalid_credentials') return 'That email and password do not match an account.';
+  if (e.code === 'invalid_credentials') return 'That username and password do not match an account.';
   if (e.code === 'email_not_confirmed') return UNVERIFIED;
   if (e.code === 'otp_expired') return 'That code is not correct or has expired.';
   if (e.code === 'same_password') return 'Choose a password different from the current one.';
@@ -241,7 +242,7 @@ export const start = () => {
     async login(email, password, k) {
       keep = k;
       box.removeItem('session');
-      const { data, error } = await db.auth.signInWithPassword({ email: email.trim(), password });
+      const { data, error } = await db.auth.signInWithPassword({ email: loginEmail(email), password });
       if (error) return authMessage(error);
       try { return await enter(data.session); } catch (e) { await shut(); return e instanceof Error ? e.message : OFFLINE; }
     },
@@ -324,7 +325,10 @@ export const start = () => {
       return problem;
     },
     createUser: () => null,
-    openAccount: (d) => accounts({ action: 'create', ...d }),
+    async openAccount({ username, ...d }) {
+      const r = await accounts({ action: 'create', ...d, email: loginEmail(username) });
+      return r.error?.includes('already exists') ? { error: 'This username is already taken. Choose another.' } : r;
+    },
     resetUserPassword: (id) => accounts({ action: 'reset', id }),
     async choosePassword(password) {
       const { error } = await db.auth.updateUser({ password });
