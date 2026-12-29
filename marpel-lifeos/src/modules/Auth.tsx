@@ -4,6 +4,7 @@ import type { Task } from '@/types';
 import { fmtTime, fromMinutes } from '@/lib/dates';
 import { firstName } from '@/lib/util';
 import { emailProblem, passwordProblem } from '@/services/auth';
+import { greet, readyVoice } from '@/lib/voice';
 import { CLOUD, LINKS } from '@/cloud/config';
 import { UNVERIFIED, store, useStore } from '@/state/store';
 import { go, toast, useRoute } from '@/state/ui';
@@ -72,10 +73,11 @@ const Waiting = () => (<><h1 className="font-display text-[34px] leading-tight">
 /** First sign-in with a password an administrator made. */
 const Choose = () => {
   const [pw, setPw] = useState(''), [again, setAgain] = useState(''), [err, setErr] = useState(''), [busy, run] = useBusy();
-  const submit = (e: FormEvent) => { e.preventDefault(); void run(async () => {
+  const submit = (e: FormEvent) => { e.preventDefault(); readyVoice(); void run(async () => {
     const x = passwordProblem(pw) ?? (pw !== again ? 'The passwords do not match.' : await store().choosePassword(pw));
     if (x) return setErr(x);
-    if (store().sessionId) { go('dashboard'); toast('Your account is ready'); }
+    const s = store(), me = s.users.find((u) => u.id === s.sessionId);
+    if (me) { go('dashboard'); toast('Your account is ready'); greet(me.name); }
   }); };
   return (<>
     <h1 className="font-display text-[34px] leading-tight">Choose your password</h1>
@@ -92,14 +94,15 @@ const Choose = () => {
 const Login = () => {
   const allow = useStore((s) => s.platform.allowRegistration);
   const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [keep, setKeep] = useState(true), [err, setErr] = useState(''), [busy, run] = useBusy(), [step, setStep] = useState<'' | 'verify' | 'wait'>('');
-  const enter = (e: string, p: string) => run(async () => {
+  const enter = (e: string, p: string) => { readyVoice(); return run(async () => {
     const x = await store().login(e, p, keep);
     if (x === UNVERIFIED) { await store().sendCode(e, 'signup'); return setStep('verify'); }
     if (x) return setErr(x);
     if (store().choosing) return;
     const me = store().users.find((u) => u.id === store().sessionId);
     go(me?.role === 'admin' ? 'admin' : 'dashboard');
-  });
+    if (me) greet(me.name);
+  }); };
   if (step === 'verify') return <Verify email={email} password={pw} sample={false} onPending={() => setStep('wait')} />;
   if (step === 'wait') return <Waiting />;
   return (<>
