@@ -1,8 +1,9 @@
 /** Sample records. Dates are always relative to today, so the demo never looks stale. */
 import type {
-  ChecklistItem, Goal, GoalEvent, Habit, Horizon, Note, Priority, Project, Task, Transaction, TxType, WidgetPlacement, Workspace,
+  Bill, ChecklistItem, Goal, GoalEvent, Habit, Horizon, Note, Order, Priority, Project, Task, Transaction, TxType, WidgetPlacement, Workspace,
 } from '@/types';
 import { addDays, monthEnd, monthKey, monthStart, shiftMonth, startOfWeek, today, weekday } from '@/lib/dates';
+import { withOrder } from '@/lib/finance';
 
 export const DEFAULT_WIDGETS: WidgetPlacement[] = [
   { id: 'figures', span: 3 },
@@ -14,7 +15,7 @@ export const DEFAULT_WIDGETS: WidgetPlacement[] = [
 
 export const emptyWorkspace = (ownerId: string): Workspace => ({
   version: 1, ownerId, goals: [], tasks: [], habits: [], businesses: [], projects: [], transactions: [], obligations: [],
-  savingsGoals: [], assets: [], budgets: [], openingCash: 0, notes: [], exercises: [], sleep: [], dayActivities: [],
+  savingsGoals: [], assets: [], budgets: [], bills: [], orders: [], openingCash: 0, notes: [], exercises: [], sleep: [], dayActivities: [],
   water: {}, routines: [], wellness: { water: 8, sleepHours: 7.5, exerciseMinutes: 150, steps: 8000 }, reviews: [],
   visionStatements: { 1: '', 3: '', 5: '' }, visionItems: [], coach: [], widgets: DEFAULT_WIDGETS,
   readNotifications: [], dismissedNotifications: [], currency: 'PHP', theme: 'gold',
@@ -104,6 +105,15 @@ export const buildSample = (ownerId: string, persona: Persona): Workspace => {
   const add = (type: TxType, amount: number, category: string, description: string, date: string, link: Partial<Transaction> = {}) => {
     if (date <= T) tx.push({ id: id('x'), type, amount: Math.round(amount / 10) * 10, category, description, date, obligationId: '', savingsGoalId: '', ...link });
   };
+  const first = shiftMonth(monthKey(T), -6);
+  const bill = (name: string, dueDay: number, amount: number): Bill => ({ id: 'bill-' + name, name, category: 'Utilities', amount, dueDay, start: first, until: '', notes: '', months: {} });
+  const bills = [bill('Meralco', 12, 0), bill('Manila Water', 18, 0), bill('WiFi', 5, 1500)];
+  const pay = (name: string, amount: number, billMonth: string, date: string) => {
+    if (date > T) return;
+    const b = bills.find((x) => x.name === name)!;
+    add('expense', amount, b.category, name, date, { billId: b.id, billMonth });
+    b.months[billMonth] = { amount: tx[tx.length - 1].amount, notes: '' };
+  };
   const scale = owner ? 1 : 0.42;
   for (let m = 6; m >= 0; m--) {
     const mk = shiftMonth(monthKey(T), -m), on = (n: number) => addDays(monthStart(mk), n - 1);
@@ -117,7 +127,8 @@ export const buildSample = (ownerId: string, persona: Persona): Workspace => {
       if (m % 2) add('income', between(6000, 14000), 'Services', 'Weekend catering', on(20));
     }
     add('expense', 26000 * (owner ? 1 : 0.62), 'Housing', 'Rent', on(1));
-    add('expense', between(7200, 9800) * (owner ? 1 : 0.6), 'Utilities', 'Electricity, water and internet', on(8));
+    const utilities = between(7200, 9800) * (owner ? 1 : 0.6) - 1500;
+    pay('Meralco', utilities * 0.7, mk, on(8)); pay('Manila Water', utilities * 0.3, mk, on(10)); pay('WiFi', 1500, mk, on(3));
     for (const day of [2, 9, 16, 23]) add('expense', between(4600, 7400) * (owner ? 1 : 0.6), 'Food', 'Groceries and dining', on(day));
     add('expense', between(6500, 11500) * scale, 'Transport', 'Fuel and tolls', on(11));
     add('expense', between(9000, 17000) * scale, 'Family', 'Family support', on(6));
@@ -130,7 +141,13 @@ export const buildSample = (ownerId: string, persona: Persona): Workspace => {
     add('debt-payment', owner ? 16500 : 6200, 'Debt', owner ? 'Van loan instalment' : 'Espresso machine instalment', on(7), { obligationId: 'ob-1' });
   }
   add('collection', owner ? 35000 : 6000, 'Collections', owner ? 'Partial payment, Northgate Clinic' : 'Partial payment, office catering', d(-4), { obligationId: 'ob-2' });
-  tx.sort((a, b) => b.date.localeCompare(a.date));
+  let shopping: Pick<Workspace, 'orders' | 'transactions'> = { orders: [], transactions: tx };
+  ([[-52, 'TikTok', 'Ring light', 'Electronics', 649, 'paid'], [-38, 'Shopee', 'Storage boxes', 'Home', 520, 'paid'], [-24, 'SHEIN', 'Linen shirt', 'Clothing', 780, 'refunded'], [-9, 'Shopee', 'Phone case', 'Accessories', 199, 'paid'], [-6, 'Pinduoduo', 'Desk organizer', 'Home', 340, 'paid'], [-2, 'TikTok', 'Sunscreen set', 'Beauty', 459, 'to-pay']] as const).forEach(([at, app, item, category, amount, status], i) => {
+    const o: Order = { id: `or-${i + 1}`, date: d(at), app, item, category, amount, status, paidOn: status === 'paid' ? d(at) : '', notes: '' };
+    shopping = withOrder({ ...emptyWorkspace(ownerId), ...shopping }, o, o.id);
+  });
+  const { orders, transactions } = shopping;
+  transactions.sort((a, b) => b.date.localeCompare(a.date));
 
   /* ---- wellness ---- */
   const exercises = [], sleep = [], dayActivities = [], water: Record<string, number> = {};
@@ -148,7 +165,7 @@ export const buildSample = (ownerId: string, persona: Persona): Workspace => {
   }
 
   const base = emptyWorkspace(ownerId);
-  const common = { transactions: tx, exercises: exercises.reverse(), sleep: sleep.reverse(), dayActivities: dayActivities.reverse(), water };
+  const common = { transactions, bills, orders, exercises: exercises.reverse(), sleep: sleep.reverse(), dayActivities: dayActivities.reverse(), water };
   const lastWeek = addDays(startOfWeek(T), -7), prevWeek = addDays(startOfWeek(T), -14);
   const lastMonth = shiftMonth(monthKey(T), -1);
 
@@ -203,7 +220,7 @@ export const buildSample = (ownerId: string, persona: Persona): Workspace => {
       ],
       savingsGoals: [{ id: 'sg-1', name: 'Emergency fund', target: 240000, opening: 52000, targetDate: d(240) }, { id: 'sg-2', name: 'Second branch fund', target: 200000, opening: 60000, targetDate: d(120) }],
       assets: [{ id: 'as-1', name: 'Café equipment', kind: 'asset', value: 265000 }, { id: 'as-2', name: 'Motorcycle', kind: 'asset', value: 58000 }],
-      budgets: [['Housing', 17000], ['Food', 15000], ['Transport', 4500], ['Utilities', 6000], ['Family', 6000], ['Education', 9500], ['Business', 10000], ['Leisure', 3000]].map(([category, limit]) => ({ id: id('bg'), category: category as string, limit: limit as number })),
+      budgets: [['Housing', 17000], ['Food', 15000], ['Transport', 4500], ['Utilities', 6000], ['Family', 6000], ['Education', 9500], ['Business', 10000], ['Leisure', 3000], ['Shopping', 2500]].map(([category, limit]) => ({ id: id('bg'), category: category as string, limit: limit as number })),
       notes: [
         note('Kiosk menu, first draft', 'Business ideas', ['café', 'branch'], 'Keep it to eight drinks and four pastries.\n\nA short menu means faster queues between classes and less waste.', 2, true),
         note('Lessons from the slow month', 'Important lessons', ['cash flow'], 'Sales dropped after the holidays and I had already ordered for a busy month. Order to the forecast, not to hope.', 20),
@@ -314,7 +331,7 @@ export const buildSample = (ownerId: string, persona: Persona): Workspace => {
       { id: 'as-1', name: 'Service van', kind: 'asset', value: 720000 }, { id: 'as-2', name: 'Tools and test equipment', kind: 'asset', value: 210000 },
       { id: 'as-3', name: 'Credit card balance', kind: 'liability', value: 28400 },
     ],
-    budgets: [['Housing', 26000], ['Food', 24000], ['Transport', 10000], ['Utilities', 9500], ['Family', 15000], ['Business', 22000], ['Leisure', 6000], ['Health', 7000]].map(([category, limit]) => ({ id: id('bg'), category: category as string, limit: limit as number })),
+    budgets: [['Housing', 26000], ['Food', 24000], ['Transport', 10000], ['Utilities', 9500], ['Family', 15000], ['Business', 22000], ['Leisure', 6000], ['Health', 7000], ['Shopping', 4000]].map(([category, limit]) => ({ id: id('bg'), category: category as string, limit: limit as number })),
     notes: [
       note('Promise a four-hour response', 'Business ideas', ['marpel tech', 'contracts'], 'Every clinic we lost said the same thing about their last provider: slow to answer.\n\nOffer a four-hour response in the maintenance contract, and price it in. Track it publicly on the monthly report.', 1, true),
       note('Rent heavy tools by the day', 'Business ideas', ['rental', 'all power tools'], 'Small contractors buy cheap tools because renting is a hassle.\n\nPilot with five items: demolition hammer, tile cutter, generator, laser level, concrete vibrator.', 6, true),

@@ -39,7 +39,7 @@ const ROUTES: Record<string, Route> = {
   'business-profile': { module: 'business', view: (id) => <BusinessProfile id={id} /> },
   projects: { module: 'projects', view: () => <Projects /> },
   project: { module: 'projects', view: (id) => <ProjectDetail id={id} /> },
-  finance: { module: 'finance', view: () => <Finance /> },
+  finance: { module: 'finance', view: (id) => <Finance section={id} /> },
   vault: { module: 'vault', view: () => <Vault /> },
   coach: { module: 'coach', view: () => <Coach /> },
   notifications: { view: () => <Notifications /> },

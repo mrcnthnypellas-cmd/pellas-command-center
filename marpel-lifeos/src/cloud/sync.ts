@@ -14,7 +14,7 @@ export type Result = { c: string; i: string } & ({ r: number; conflict?: false; 
 export interface Transport { pull(since: number): Promise<Row[]>; save(items: Item[]): Promise<Result[]> }
 
 const SETTINGS = ['openingCash', 'water', 'wellness', 'visionStatements', 'widgets', 'readNotifications', 'dismissedNotifications', 'currency', 'theme'] as const;
-const LISTS = ['goals', 'tasks', 'habits', 'businesses', 'projects', 'transactions', 'obligations', 'savingsGoals', 'assets', 'budgets', 'notes', 'exercises', 'sleep', 'dayActivities', 'routines', 'reviews', 'visionItems', 'coach'] as const;
+const LISTS = ['goals', 'tasks', 'habits', 'businesses', 'projects', 'transactions', 'obligations', 'savingsGoals', 'assets', 'budgets', 'bills', 'orders', 'notes', 'exercises', 'sleep', 'dayActivities', 'routines', 'reviews', 'visionItems', 'coach'] as const;
 type List = (typeof LISTS)[number];
 type Rec = { id: string };
 type Bag = Record<string, unknown>;

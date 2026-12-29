@@ -10,7 +10,16 @@ export const NOTE_CATEGORIES = [
 ];
 export const INCOME_CATEGORIES = ['Salary', 'Business income', 'Services', 'Sales', 'Investments', 'Other income'];
 export const EXPENSE_CATEGORIES = [
-  'Housing', 'Food', 'Transport', 'Utilities', 'Family', 'Education', 'Health', 'Business', 'Leisure', 'Other',
+  'Housing', 'Food', 'Transport', 'Utilities', 'Family', 'Education', 'Health', 'Business', 'Leisure', 'Shopping', 'Other',
+];
+/** Expense category every paid order is recorded under, so one budget covers all online shopping. */
+export const SHOPPING = 'Shopping';
+export const SHOP_APPS = ['Shopee', 'Lazada', 'TikTok', 'SHEIN', 'Pinduoduo'];
+export const ORDER_CATEGORIES = ['Clothing', 'Beauty', 'Electronics', 'Home', 'Food', 'Accessories', 'Other'];
+export const ORDER_STATUSES = [
+  { value: 'to-pay', label: 'To pay' },
+  { value: 'paid', label: 'Paid' },
+  { value: 'refunded', label: 'Refunded' },
 ];
 export const PROJECT_CATEGORIES = ['Client work', 'Operations', 'Marketing', 'Product', 'Infrastructure', 'Expansion', 'Internal'];
 export const VISION_AREAS = ['Personal', 'Business', 'Financial', 'Career', 'Family', 'Lifestyle'];

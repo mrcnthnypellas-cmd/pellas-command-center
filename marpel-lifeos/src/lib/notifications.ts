@@ -1,6 +1,6 @@
 import type { Workspace } from '@/types';
 import { addDays, diffDays, fmtTime, relDay, relMid, today } from './dates';
-import { outstanding } from './finance';
+import { billsDue, outstanding } from './finance';
 import { isHabitDue, neglectedGoals, projectProgress, projectSpend } from './metrics';
 import { isOpen, isOverdue } from './tasks';
 import { money, plural } from './util';
@@ -34,6 +34,10 @@ export const buildNotices = (ws: Workspace, now = today()): Notice[] => {
     const left = outstanding(ws, o);
     const d = diffDays(o.dueDate, now);
     if (left > 0 && d <= 7) out.push({ id: `money:${o.id}:${o.dueDate}`, kind: 'finance', title: o.kind === 'payable' ? `Payment to ${o.party}` : `Collect from ${o.party}`, detail: `${money(left, ws.currency)}, due ${relMid(o.dueDate, now)}`, route: 'finance', weight: d < 0 ? 0 : 2 });
+  }
+  for (const x of billsDue(ws, now)) {
+    const d = diffDays(x.due, now);
+    out.push({ id: `bill:${x.bill.id}:${x.due}`, kind: 'finance', title: `${x.bill.name} bill`, detail: `${x.status === 'unset' ? 'Amount not entered' : money(x.left, ws.currency)}, due ${relMid(x.due, now)}`, route: 'finance--bills', weight: d < 0 ? 0 : 2 });
   }
   return out.filter((n) => !ws.dismissedNotifications.includes(n.id)).sort((a, b) => a.weight - b.weight);
 };

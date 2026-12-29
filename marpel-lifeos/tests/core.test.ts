@@ -2,14 +2,15 @@ import { loginEmail, loginName, usernameProblem } from '@/services/auth';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addDays, addMonths, startOfWeek, today } from '@/lib/dates';
 import { projectsOnto, setStage } from '@/lib/tasks';
-import { netWorth, outstanding, savedFor } from '@/lib/finance';
+import { billMonth, billsDue, keepPast, netWorth, orderMonth, outstanding, savedFor, summary, withOrder } from '@/lib/finance';
 import { sleepHours, streak, withProgress } from '@/lib/metrics';
 import { buildNotices } from '@/lib/notifications';
 import { buildSample, emptyWorkspace } from '@/data/seed';
 import { DEMO } from '@/data/seedUsers';
 import { openWorkspace, useStore } from '@/state/store';
+import { readBackup } from '@/services/backup';
 import { canUseModule } from '@/services/access';
-import type { Task, Transaction } from '@/types';
+import type { Bill, Order, Task, Transaction } from '@/types';
 
 const s = () => useStore.getState();
 const register = (d: Parameters<ReturnType<typeof s>['register']>[0]) => s().register(d) as { error?: string; pending?: boolean };
@@ -192,5 +193,52 @@ describe('usernames', () => {
   it('refuse what the server could not store', () => {
     for (const bad of ['', 'ab', 'ju an', 'a@b.com', '.ana', 'ana..b', 'ana-', 'niña', 'x'.repeat(31)]) expect(usernameProblem(bad)).not.toBeNull();
     for (const good of ['jamee', 'Jamee', 'ana.cruz', 'ana_2']) expect(usernameProblem(good)).toBeNull();
+  });
+});
+
+describe('bills and online orders', () => {
+  const bill = (x: Partial<Bill> = {}): Bill => ({ id: 'b', name: 'WiFi', category: 'Utilities', amount: 1500, dueDay: 31, start: '2027-01', until: '', notes: '', months: {}, ...x });
+  const paid = (amount: number, billMonth = '2027-02'): Transaction => ({ id: 't' + amount, type: 'expense', amount, category: 'Utilities', description: '', date: '2027-02-10', obligationId: '', savingsGoalId: '', billId: 'b', billMonth });
+  const w = (b: Bill, ...transactions: Transaction[]) => ({ ...emptyWorkspace('x'), bills: [b], transactions });
+  it('takes a bill’s status from its payments', () => {
+    const at = (b: Bill, ...t: Transaction[]) => billMonth(w(b, ...t), b, '2027-02');
+    expect(at(bill())).toMatchObject({ status: 'unpaid', left: 1500, due: '2027-02-28' });
+    expect(at(bill(), paid(500.1))).toMatchObject({ status: 'partial', left: 999.9 });
+    expect(at(bill(), paid(1000), paid(500))).toMatchObject({ status: 'paid', left: 0 });
+    expect(at(bill(), paid(1500, '2027-01')).status).toBe('unpaid');
+    expect(at(bill({ amount: 0 })).status).toBe('unset');
+    expect(at(bill({ months: { '2027-02': { amount: 0, notes: '' } } })).status).toBe('none');
+  });
+  it('reminds a week before and after the due date, only while something is owed', () => {
+    const due = (b: Bill, now: string, ...t: Transaction[]) => billsDue(w(b, ...t), now).map((x) => x.month);
+    expect(due(bill({ start: '2027-02' }), '2027-02-20')).toEqual([]);
+    expect(due(bill({ start: '2027-02' }), '2027-02-21')).toEqual(['2027-02']);
+    expect(due(bill({ start: '2027-02' }), '2027-02-21', paid(1500))).toEqual([]);
+    expect(due(bill({ until: '2027-01' }), '2027-03-30')).toEqual(['2027-01']);
+    expect(due(bill({ dueDay: 2, start: '2027-03' }), '2027-02-26')).toEqual(['2027-03']);
+  });
+  it('keeps past months as they were when the usual amount changes', () => {
+    const b = bill({ months: { '2027-02': { amount: 1700, notes: 'x' } } });
+    expect(keepPast(b, '2027-04')).toEqual({ '2027-01': { amount: 1500, notes: '' }, '2027-02': { amount: 1700, notes: 'x' }, '2027-03': { amount: 1500, notes: '' } });
+  });
+  it('counts only a paid order as spending, once', () => {
+    const order: Order = { id: 'o', date: '2027-01-30', app: 'Shopee', item: 'Case', category: 'Accessories', amount: 199, status: 'to-pay', paidOn: '', notes: '' };
+    let ws = emptyWorkspace('x');
+    const set = (x: Order | null) => { ws = { ...ws, ...withOrder(ws, x, 'o') }; return summary(ws.transactions).expenses; };
+    expect(set(order)).toBe(0);
+    expect(set({ ...order, status: 'paid', paidOn: '2027-02-02' })).toBe(199);
+    expect(set({ ...order, status: 'paid', paidOn: '2027-02-02', amount: 250 })).toBe(250);
+    expect(orderMonth(ws.orders[0])).toBe('2027-02');
+    expect(set({ ...order, status: 'refunded' })).toBe(0);
+    set({ ...order, status: 'paid', paidOn: '2027-02-02' });
+    expect(set(null)).toBe(0);
+    expect(ws.orders).toEqual([]);
+  });
+  it('are kept by a backup, and a broken month is refused', () => {
+    const ws = buildSample('x', 'owner');
+    expect(readBackup(JSON.stringify(ws), 'x')).toEqual({ ws: JSON.parse(JSON.stringify(ws)) });
+    const { bills: _b, orders: _o, ...old } = ws;
+    expect(readBackup(JSON.stringify(old), 'x')).toMatchObject({ ws: { bills: [], orders: [] } });
+    expect(readBackup(JSON.stringify({ ...ws, bills: [{ ...ws.bills[0], months: { '2027-01': 5 } }] }), 'x')).toHaveProperty('error');
   });
 });

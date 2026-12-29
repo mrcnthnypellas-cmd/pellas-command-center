@@ -171,6 +171,40 @@ export interface Transaction {
   obligationId: string;
   /** Savings goal this movement funds. */
   savingsGoalId: string;
+  /** Monthly bill this expense pays, and the month (YYYY-MM) it pays for. */
+  billId?: string;
+  billMonth?: string;
+  /** Online order this expense belongs to. The order is what gets edited; this record follows it. */
+  orderId?: string;
+}
+export interface Bill {
+  id: string;
+  name: string;
+  category: string;
+  /** Usual monthly amount, or 0 when it changes every month. */
+  amount: number;
+  /** 1 to 31; short months use their last day. */
+  dueDay: number;
+  /** First month, YYYY-MM. */
+  start: string;
+  /** Last month, or empty while the bill continues. */
+  until: string;
+  notes: string;
+  /** What a month's bill came to. A month that is not here uses the usual amount. An amount of 0 means no bill that month. */
+  months: Record<string, { amount: number; notes: string }>;
+}
+export type OrderStatus = 'to-pay' | 'paid' | 'refunded';
+export interface Order {
+  id: string;
+  date: string;
+  app: string;
+  item: string;
+  category: string;
+  amount: number;
+  status: OrderStatus;
+  /** Date it was paid, or empty. */
+  paidOn: string;
+  notes: string;
 }
 export interface Obligation {
   id: string;
@@ -254,6 +288,8 @@ export interface Workspace {
   savingsGoals: SavingsGoal[];
   assets: Asset[];
   budgets: Budget[];
+  bills: Bill[];
+  orders: Order[];
   openingCash: number;
   notes: Note[];
   exercises: Exercise[];

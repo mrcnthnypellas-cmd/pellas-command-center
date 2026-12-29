@@ -1,5 +1,5 @@
-import type { Obligation, SavingsGoal, Transaction, TxType, Workspace } from '@/types';
-import { monthKey, shiftMonth } from './dates';
+import type { Bill, Obligation, Order, SavingsGoal, Transaction, TxType, Workspace } from '@/types';
+import { addDays, monthEnd, monthKey, shiftMonth, today } from './dates';
 import { sum } from './util';
 
 export const CASH_IN: TxType[] = ['income', 'collection', 'borrowed', 'from-savings'];
@@ -46,4 +46,47 @@ export const byCategory = (txs: Transaction[]) => {
   const m = new Map<string, number>();
   txs.filter((t) => t.type === 'expense').forEach((t) => m.set(t.category, (m.get(t.category) ?? 0) + t.amount));
   return [...m].map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount);
+};
+
+/* ---- monthly bills: what was paid always comes from the transactions, never from a separate tick ---- */
+export type BillStatus = 'none' | 'unset' | 'unpaid' | 'partial' | 'paid';
+export interface BillMonth { bill: Bill; month: string; amount: number; paid: number; left: number; due: string; status: BillStatus; notes: string }
+export const runsIn = (b: Bill, m: string) => b.start <= m && (!b.until || m <= b.until);
+export const billMonth = (ws: Workspace, b: Bill, m: string): BillMonth => {
+  const own = b.months[m], amount = own ? own.amount : b.amount;
+  const paid = sum(ws.transactions.filter((t) => t.type === 'expense' && t.billId === b.id && t.billMonth === m), (t) => t.amount);
+  const left = Math.max(0, Math.round((amount - paid) * 100) / 100), last = monthEnd(m), day = `${m}-${String(b.dueDay).padStart(2, '0')}`;
+  return {
+    bill: b, month: m, amount, paid, left, due: day > last ? last : day, notes: own?.notes ?? '',
+    status: !amount && !paid ? (own ? 'none' : 'unset') : !left ? 'paid' : paid ? 'partial' : 'unpaid',
+  };
+};
+export const billsIn = (ws: Workspace, m: string) =>
+  ws.bills.filter((b) => runsIn(b, m)).map((b) => billMonth(ws, b, m)).sort((a, b) => a.due.localeCompare(b.due) || a.bill.name.localeCompare(b.bill.name));
+export const isSettled = (x: BillMonth) => x.status === 'paid' || x.status === 'none';
+/** Bills past due or due within the given days, up to a year back. */
+export const billsDue = (ws: Workspace, now = today(), days = 7) => {
+  const by = addDays(now, days), out: BillMonth[] = [];
+  for (let m = shiftMonth(monthKey(now), -12); m <= monthKey(by); m = shiftMonth(m, 1))
+    out.push(...billsIn(ws, m).filter((x) => !isSettled(x) && x.due <= by));
+  return out;
+};
+/** Past months keep the amount they had when the usual amount changes. */
+export const keepPast = (b: Bill, now = monthKey(today())): Bill['months'] => {
+  const months = { ...b.months };
+  if (b.amount) for (let m = b.start; m < now; m = shiftMonth(m, 1)) if (runsIn(b, m)) months[m] ??= { amount: b.amount, notes: '' };
+  return months;
+};
+
+/* ---- online orders: a paid order owns one expense; an order to pay or refunded owns none ---- */
+export const orderMonth = (o: Order) => monthKey(o.status === 'paid' ? o.paidOn : o.date);
+export const orderTotal = (rows: Order[], status: Order['status']) => sum(rows.filter((o) => o.status === status), (o) => o.amount);
+const orderTx = (id: string) => `order-${id}`;
+export const withOrder = (ws: Workspace, o: Order | null, id: string): Pick<Workspace, 'orders' | 'transactions'> => {
+  const tx: Transaction | null = o?.status === 'paid'
+    ? { id: orderTx(id), type: 'expense', amount: o.amount, category: 'Shopping', description: `${o.item}, ${o.app}`, date: o.paidOn, obligationId: '', savingsGoalId: '', orderId: id }
+    : null;
+  const place = <T extends { id: string }>(xs: T[], key: string, rec: T | null) =>
+    !rec ? xs.filter((x) => x.id !== key) : xs.some((x) => x.id === key) ? xs.map((x) => (x.id === key ? rec : x)) : [rec, ...xs];
+  return { orders: place(ws.orders, id, o), transactions: place(ws.transactions, orderTx(id), tx) };
 };

@@ -32,6 +32,7 @@ export const readBackup = (raw: string, ownerId: string): { ws: Workspace } | { 
       for (const { k: f, example, date } of shape) {
         if (kind(r[f]) !== kind(example)) return bad;
         if (date && r[f] !== '' && !YMD.test(r[f] as string)) return bad;
+        if (k === 'bills' && f === 'months' && !Object.entries(r[f] as Obj).every(([m, x]) => /^\d{4}-\d{2}$/.test(m) && isObj(x) && typeof x.amount === 'number' && typeof x.notes === 'string')) return bad;
         if (Array.isArray(example) && isObj(example[0]) && !(r[f] as unknown[]).every(isObj)) return bad;
       }
     }

@@ -6,10 +6,11 @@ import { diffDays, fmtDate, fmtDay, fmtMonth, fmtMonthShort, monthKey, relMid, s
 import { byCategory, inMonth, isCashIn, monthlySeries, netWorth, outstanding, savedFor, summary } from '@/lib/finance';
 import { cx, money, moneyShort, netNote, pct, plural, sum } from '@/lib/util';
 import { store, useWs } from '@/state/store';
-import { openForm, toast } from '@/state/ui';
+import { go, openForm, toast } from '@/state/ui';
 import { ChartPanel, RankBars } from '@/components/charts';
 import { AddButton, Bar, Button, Empty, Figures, IconButton, Page, Panel, SearchBox, Select, Tabs } from '@/components/ui';
-import { editAsset, editBudget, editObligation, editSavingsGoal, editTx } from './editors';
+import { editAsset, editBill, editBudget, editObligation, editOrder, editSavingsGoal, editTx } from './editors';
+import { Bills, Shopping } from './FinanceLists';
 
 const Overview = ({ m }: { m: string }) => {
   const ws = useWs(), cur = ws.currency, s = summary(inMonth(ws, m)), prev = summary(inMonth(ws, shiftMonth(m, -1)));
@@ -106,16 +107,21 @@ const Worth = () => {
   );
 };
 
-export const Finance = () => {
+const SECTIONS = [{ value: 'overview', label: 'Overview' }, { value: 'tx', label: 'Transactions' }, { value: 'bills', label: 'Bills' }, { value: 'shopping', label: 'Shopping' }, { value: 'debts', label: 'Debts and receivables' }, { value: 'savings', label: 'Savings' }, { value: 'worth', label: 'Net worth' }] as const;
+
+export const Finance = ({ section }: { section: string }) => {
   const now = monthKey(today());
-  const [tab, setTab] = useState<'overview' | 'tx' | 'debts' | 'savings' | 'worth'>('overview'), [m, setM] = useState(now);
+  const [month, setM] = useState(now);
+  const tab = SECTIONS.find((x) => x.value === section)?.value ?? 'overview';
+  // Bills can be planned ahead; the other sections stop at the current month.
+  const last = tab === 'bills' ? shiftMonth(now, 12) : now, m = month > last ? last : month;
   return (
-    <Page title="Finance" sub="A personal overview, not a replacement for accounting software." actions={<AddButton onClick={() => editTx()}>Add transaction</AddButton>}>
+    <Page title="Finance" sub="A personal overview, not a replacement for accounting software." actions={tab === 'bills' ? <AddButton onClick={() => editBill()}>Add bill</AddButton> : tab === 'shopping' ? <AddButton onClick={() => editOrder()}>Add order</AddButton> : <AddButton onClick={() => editTx()}>Add transaction</AddButton>}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Tabs label="Finance section" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview' }, { value: 'tx', label: 'Transactions' }, { value: 'debts', label: 'Debts and receivables' }, { value: 'savings', label: 'Savings' }, { value: 'worth', label: 'Net worth' }]} />
-        {(tab === 'overview' || tab === 'tx') && <div className="flex items-center"><IconButton icon={ChevronLeft} label="Previous month" onClick={() => setM(shiftMonth(m, -1))} /><span className="min-w-32 text-center text-sm">{fmtMonth(m)}</span><IconButton icon={ChevronRight} label="Next month" disabled={m >= now} onClick={() => setM(shiftMonth(m, 1))} /></div>}
+        <Tabs label="Finance section" value={tab} onChange={(t) => go('finance--' + t)} options={SECTIONS} />
+        {['overview', 'tx', 'bills', 'shopping'].includes(tab) && <div className="flex items-center"><IconButton icon={ChevronLeft} label="Previous month" onClick={() => setM(shiftMonth(m, -1))} /><span className="min-w-32 text-center text-sm">{fmtMonth(m)}</span><IconButton icon={ChevronRight} label="Next month" disabled={m >= last} onClick={() => setM(shiftMonth(m, 1))} /></div>}
       </div>
-      {tab === 'overview' ? <Overview m={m} /> : tab === 'tx' ? <Transactions m={m} /> : tab === 'debts' ? <Debts /> : tab === 'savings' ? <Savings /> : <Worth />}
+      {tab === 'overview' ? <Overview m={m} /> : tab === 'tx' ? <Transactions m={m} /> : tab === 'bills' ? <Bills m={m} /> : tab === 'shopping' ? <Shopping m={m} /> : tab === 'debts' ? <Debts /> : tab === 'savings' ? <Savings /> : <Worth />}
     </Page>
   );
 };

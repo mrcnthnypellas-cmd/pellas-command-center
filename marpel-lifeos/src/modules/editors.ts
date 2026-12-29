@@ -1,15 +1,15 @@
 /** Every create/edit form in the app. Screens call these; the shared dialog renders them. */
 import type {
-  Asset, Budget, Business, Collection, Goal, Habit, Note, Obligation, Project, RecordOf, SavingsGoal, Stage, Task, Transaction, VisionItem, Workspace,
+  Asset, Bill, Budget, Business, Collection, Goal, Habit, Note, Obligation, Order, Project, RecordOf, SavingsGoal, Stage, Task, Transaction, VisionItem, Workspace,
 } from '@/types';
 import {
-  EXPENSE_CATEGORIES, GOAL_CATEGORIES, GOAL_STATUSES, HABIT_AREAS, INCOME_CATEGORIES, NOTE_CATEGORIES, PRIORITIES, PROJECT_CATEGORIES,
-  PROJECT_STATUSES, RECURRENCES, STAGES, TX_TYPES, VISION_AREAS,
+  EXPENSE_CATEGORIES, GOAL_CATEGORIES, GOAL_STATUSES, HABIT_AREAS, INCOME_CATEGORIES, NOTE_CATEGORIES, ORDER_CATEGORIES, ORDER_STATUSES, PRIORITIES, PROJECT_CATEGORIES,
+  PROJECT_STATUSES, RECURRENCES, SHOP_APPS, SHOPPING, STAGES, TX_TYPES, VISION_AREAS,
 } from '@/data/options';
-import { addDays, fmtDay, today } from '@/lib/dates';
+import { addDays, fmtDate, fmtDay, fmtMonth, monthKey, shiftMonth, today } from '@/lib/dates';
 import { checklistProgress, withProgress } from '@/lib/metrics';
 import { setStage } from '@/lib/tasks';
-import { outstanding, savedFor } from '@/lib/finance';
+import { billMonth, keepPast, outstanding, savedFor, withOrder, type BillMonth } from '@/lib/finance';
 import { money, uid } from '@/lib/util';
 import { store } from '@/state/store';
 import { askConfirm, openForm, toast, useUi, type Field, type Values } from '@/state/ui';
@@ -223,6 +223,8 @@ export const editEntry = <T extends { id: string }>(p: { title: string; fields: 
 /* ---------- finance ---------- */
 export const editTx = ({ rec, preset }: Opts<Transaction> = {}) => {
   const w = ws();
+  const order = rec?.orderId && w.orders.find((x) => x.id === rec.orderId);
+  if (order) return editOrder({ rec: order });
   const base: Transaction = { id: uid(), type: 'expense', amount: 0, category: 'Food', description: '', date: today(), obligationId: '', savingsGoalId: '', ...preset, ...rec };
   base.obligationId = known(base.obligationId, w.obligations); base.savingsGoalId = known(base.savingsGoalId, w.savingsGoals);
   const is = (...t: string[]) => (v: Values) => t.includes(v.type);
@@ -250,6 +252,7 @@ export const editTx = ({ rec, preset }: Opts<Transaction> = {}) => {
       const category = t === 'expense' ? exCat : t === 'income' ? inCat : t.includes('savings') ? 'Savings' : t === 'collection' ? 'Collections' : 'Debt';
       put('transactions', {
         ...base, ...v, category, obligationId: t === 'debt-payment' ? payId : t === 'collection' ? colId : '', savingsGoalId: t.includes('savings') ? v.savingsGoalId : '',
+        ...(t !== 'expense' && { billId: undefined, billMonth: undefined }),
       } as Transaction, rec ? 'Transaction saved' : 'Transaction recorded');
     },
   });
@@ -294,11 +297,111 @@ export const editAsset = ({ rec }: Opts<Asset> = {}) => {
     onSubmit: (v) => put('assets', { ...base, ...v } as Asset, 'Saved'),
   });
 };
-export const editBudget = ({ rec }: Opts<Budget> = {}) => {
+/* ---- monthly bills ---- */
+export const editBill = ({ rec, preset }: Opts<Bill> = {}) => {
+  const now = monthKey(today());
+  const base: Bill = { id: uid(), name: '', category: 'Utilities', amount: 0, dueDay: 15, start: now, until: '', notes: '', months: {}, ...preset, ...rec };
+  const from = base.start < shiftMonth(now, -24) ? base.start : shiftMonth(now, -24), months: string[] = [];
+  for (let m = from; m <= shiftMonth(now, 12) || m <= base.start || m <= base.until; m = shiftMonth(m, 1)) months.push(m);
+  const list = months.map((m) => ({ value: m, label: fmtMonth(m) }));
+  openForm({
+    title: rec ? 'Edit bill' : 'New monthly bill', submit: rec ? 'Save changes' : 'Add bill', values: { ...base, amount: base.amount || '' },
+    onDelete: rec && (() => removeRecord('bills', rec.id, rec.name, 'What you already paid stays in your transactions. To keep the bill’s history, set its last month instead.')),
+    fields: [
+      { name: 'name', label: 'Bill', type: 'text', required: true, placeholder: 'Meralco, water, rent, Netflix', half: true },
+      { name: 'category', label: 'Expense category', type: 'select', options: o(EXPENSE_CATEGORIES), half: true },
+      { name: 'amount', label: 'Usual amount', type: 'money', half: true, help: 'Leave blank if it changes every month.' },
+      { name: 'dueDay', label: 'Due day of the month', type: 'number', required: true, min: 1, max: 31, step: 1, half: true },
+      { name: 'start', label: 'First month', type: 'select', options: list, half: true },
+      { name: 'until', label: 'Last month', type: 'select', options: [{ value: '', label: 'Still continuing' }, ...list], half: true },
+      { name: 'notes', label: 'Notes', type: 'textarea' },
+    ],
+    onSubmit: (v) => {
+      if (v.until && v.until < v.start) return 'The last month is before the first month.';
+      const cur = ws().bills.find((x) => x.id === base.id) ?? base;
+      put('bills', { ...cur, ...v, dueDay: Math.round(v.dueDay), months: v.amount !== cur.amount ? keepPast(cur) : cur.months } as Bill, 'Bill saved');
+    },
+  });
+};
+/** Records a payment as an expense, so the bill and the finance figures can never disagree. */
+const payBill = (w: Workspace, b: Bill, month: string, amount: number, date: string) => {
+  const id = `bill-${b.id}-${month}`;
+  const tx: Transaction = { id: w.transactions.some((t) => t.id === id) ? uid() : id, type: 'expense', amount, category: b.category, description: `${b.name}, ${fmtMonth(month)}`, date, obligationId: '', savingsGoalId: '', billId: b.id, billMonth: month };
+  return tx;
+};
+const setMonth = (w: Workspace, id: string, month: string, x: { amount: number; notes: string }) =>
+  w.bills.map((b) => (b.id === id ? { ...b, months: { ...b.months, [month]: x } } : b));
+export const markBillPaid = ({ bill, month }: BillMonth) => {
+  const w = ws(), x = billMonth(w, bill, month);
+  if (!x.left) return;
+  const tx = payBill(w, bill, month, x.left, today());
+  store().patch((s) => ({ transactions: [tx, ...s.transactions], bills: setMonth(s, bill.id, month, { amount: x.amount, notes: x.notes }) }));
+  toast(`${bill.name} paid, ${money(x.left, w.currency)}`, () => store().remove('transactions', tx.id));
+};
+export const editBillMonth = ({ bill, month }: BillMonth) => {
+  const w = ws(), x = billMonth(w, bill, month);
+  openForm({
+    title: `${bill.name}, ${fmtMonth(month)}`, submit: 'Save',
+    values: { none: x.status === 'none', amount: x.amount || '', pay: '', date: today(), notes: x.notes },
+    fields: [
+      { name: 'none', label: 'No bill this month', type: 'toggle' },
+      { name: 'amount', label: 'Bill amount', type: 'money', required: true, show: (v) => !v.none, help: x.paid ? `${money(x.paid, w.currency)} paid so far. To correct a payment, open it in Transactions.` : `Due ${fmtDate(x.due)}.` },
+      { name: 'pay', label: 'Pay now', type: 'money', half: true, show: (v) => !v.none, help: 'Leave blank if you are not paying yet. A part of the bill is fine.' },
+      { name: 'date', label: 'Paid on', type: 'date', required: true, half: true, show: (v) => !v.none && v.pay > 0 },
+      { name: 'notes', label: 'Notes', type: 'textarea' },
+    ],
+    onSubmit: (v) => {
+      const now = ws(), paid = billMonth(now, bill, month).paid, amount = v.none ? 0 : v.amount, pay = v.none ? 0 : v.pay;
+      if (v.none && paid) return `${money(paid, w.currency)} is already paid for this month.`;
+      if (amount < paid) return `${money(paid, w.currency)} is already paid, more than this amount.`;
+      if (pay > Math.round((amount - paid) * 100) / 100) return `Only ${money(amount - paid, w.currency)} is left to pay.`;
+      store().patch((s) => ({ bills: setMonth(s, bill.id, month, { amount, notes: v.notes }), ...(pay && { transactions: [payBill(s, bill, month, pay, v.date), ...s.transactions] }) }));
+      toast(pay ? 'Payment recorded' : 'Bill saved');
+    },
+  });
+};
+
+/* ---- online orders ---- */
+const saveOrder = (x: Order, text: string) => { store().patch((w) => withOrder(w, x, x.id)); toast(text); };
+export const markOrderPaid = (x: Order) => {
+  store().patch((w) => withOrder(w, { ...x, status: 'paid', paidOn: today() }, x.id));
+  toast(`Paid, ${x.item}`, () => store().patch((w) => withOrder(w, x, x.id)));
+};
+export const editOrder = ({ rec, preset }: Opts<Order> = {}) => {
+  const w = ws();
+  const base: Order = { id: uid(), date: today(), app: w.orders[0]?.app ?? SHOP_APPS[0], item: '', category: 'Clothing', amount: 0, status: 'paid', paidOn: '', notes: '', ...preset, ...rec };
+  const apps = [...new Set([...SHOP_APPS, ...w.orders.map((x) => x.app), base.app])], NEW = '+';
+  openForm({
+    title: rec ? 'Edit order' : 'New online order', submit: rec ? 'Save changes' : 'Add order', values: { ...base, amount: base.amount || '', other: '' },
+    onDelete: rec && (async () => {
+      if (!(await askConfirm(`Delete “${rec.item}”?`, rec.status === 'paid' ? 'Its expense is removed too. You can undo this for a few seconds afterwards.' : 'You can undo this for a few seconds afterwards.'))) return;
+      store().patch((s) => withOrder(s, null, rec.id));
+      useUi.setState({ form: null });
+      toast(`Deleted “${rec.item}”`, () => store().patch((s) => withOrder(s, rec, rec.id)));
+    }),
+    fields: [
+      { name: 'item', label: 'Item', type: 'text', required: true, placeholder: 'What did you buy?' },
+      { name: 'app', label: 'App or shop', type: 'select', options: [...o(apps), { value: NEW, label: 'Another shop' }], half: true },
+      { name: 'other', label: 'Shop name', type: 'text', required: true, half: true, show: (v) => v.app === NEW },
+      { name: 'category', label: 'Category', type: 'select', options: o(ORDER_CATEGORIES), half: true },
+      { name: 'amount', label: 'Amount', type: 'money', required: true, half: true },
+      { name: 'date', label: 'Order date', type: 'date', required: true, half: true },
+      { name: 'status', label: 'Status', type: 'select', options: ORDER_STATUSES, half: true, help: 'Only paid orders count as spending.' },
+      { name: 'paidOn', label: 'Paid on', type: 'date', half: true, show: (v) => v.status === 'paid', help: 'Leave blank if you paid when you ordered.' },
+      { name: 'notes', label: 'Notes', type: 'textarea' },
+    ],
+    onSubmit: ({ other, ...v }) => saveOrder({ ...base, ...v, app: v.app === NEW ? other : v.app, paidOn: v.status === 'paid' ? v.paidOn || v.date : '' } as Order, rec ? 'Order saved' : 'Order added'),
+  });
+};
+export const editShoppingBudget = () => {
+  const rec = ws().budgets.find((b) => b.category === SHOPPING);
+  if (rec) editBudget({ rec }); else editBudget({ preset: { category: SHOPPING } });
+};
+export const editBudget = ({ rec, preset }: Opts<Budget> = {}) => {
   const used = ws().budgets.filter((b) => b.id !== rec?.id).map((b) => b.category);
   const left = EXPENSE_CATEGORIES.filter((c) => !used.includes(c));
   if (!left.length) return toast('Every category already has a budget');
-  const base: Budget = { id: uid(), category: left[0], limit: 0, ...rec };
+  const base: Budget = { id: uid(), category: left[0], limit: 0, ...preset, ...rec };
   openForm({
     title: rec ? 'Edit budget' : 'New monthly budget', values: { ...base, limit: base.limit || '' }, onDelete: remover('budgets', rec, `${base.category} budget`),
     fields: [
