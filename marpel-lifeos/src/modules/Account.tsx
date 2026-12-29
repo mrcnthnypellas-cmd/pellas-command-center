@@ -8,6 +8,7 @@ import { THEMES } from '@/data/themes';
 import { MODULE_LABEL } from '@/nav';
 import { MODULES } from '@/types';
 import { passwordProblem } from '@/services/auth';
+import { CLOUD } from '@/cloud/config';
 import { hasModule, store, useMe, useWs } from '@/state/store';
 import { askConfirm, go, openForm, toast } from '@/state/ui';
 import { signOut } from '@/components/Shell';
@@ -32,15 +33,16 @@ export const Notifications = () => {
             <IconButton icon={X} size={16} label={`Dismiss ${n.title}`} onClick={() => store().patch((w) => ({ dismissedNotifications: [...w.dismissedNotifications, n.id].slice(-500) }))} />
           </li>); })}</ul> : <Empty icon={Bell} title="All caught up" body="Deadlines, overdue tasks and reminders show here." />}
       </Panel>
-      <p className="text-[13px] text-mute">Notifications are created from your records while the app is open. The prototype does not send email or push messages.</p>
+      <p className="text-[13px] text-mute">Notifications are created from your records while the app is open. LifeOS does not send email or push messages yet.</p>
     </Page>
   );
 };
 
 export const Profile = () => {
   const me = useMe()!;
-  const edit = () => openForm({ title: 'Edit profile', values: me, fields: [{ name: 'name', label: 'Full name', type: 'text', required: true }, { name: 'headline', label: 'Headline', type: 'text', placeholder: 'Founder and owner' }, { name: 'phone', label: 'Phone', type: 'text', half: true }, { name: 'location', label: 'Location', type: 'text', half: true }, { name: 'bio', label: 'About you', type: 'textarea' }], onSubmit: (v) => { store().updateProfile({ name: v.name, headline: v.headline, phone: v.phone, location: v.location, bio: v.bio }); toast('Profile saved'); } });
-  const password = () => openForm({ title: 'Change password', submit: 'Change password', values: { cur: '', next: '', again: '' }, fields: [{ name: 'cur', label: 'Current password', type: 'password', required: true }, { name: 'next', label: 'New password', type: 'password', required: true, help: 'At least 8 characters with a number.' }, { name: 'again', label: 'Repeat new password', type: 'password', required: true }], onSubmit: (v) => { const e = passwordProblem(v.next) ?? (v.next !== v.again ? 'The new passwords do not match.' : store().changePassword(v.cur, v.next)); if (e) return e; toast('Password changed'); } });
+  const edit = () => openForm({ title: 'Edit profile', values: me, fields: [{ name: 'name', label: 'Full name', type: 'text', required: true }, { name: 'headline', label: 'Headline', type: 'text', placeholder: 'Founder and owner' }, { name: 'phone', label: 'Phone', type: 'text', half: true }, { name: 'location', label: 'Location', type: 'text', half: true }, { name: 'bio', label: 'About you', type: 'textarea' }], onSubmit: async (v) => { const e = await store().updateProfile({ name: v.name, headline: v.headline, phone: v.phone, location: v.location, bio: v.bio }); if (e) return e; toast('Profile saved'); } });
+  const password = () => openForm({ title: 'Change password', submit: 'Change password', values: { cur: '', next: '', again: '' }, fields: [{ name: 'cur', label: 'Current password', type: 'password', required: true }, { name: 'next', label: 'New password', type: 'password', required: true, help: 'At least 8 characters with a number.' }, { name: 'again', label: 'Repeat new password', type: 'password', required: true }], onSubmit: async (v) => { const e = passwordProblem(v.next) ?? (v.next !== v.again ? 'The new passwords do not match.' : await store().changePassword(v.cur, v.next)); if (e) return e; toast('Password changed'); } });
+  const erase = () => openForm({ title: 'Delete your account', submit: 'Delete my account', values: { pw: '' }, fields: [{ name: 'pw', label: 'Your password', type: 'password', required: true, help: 'Your account and every record in it are removed for good. Download a backup in Preferences first if you want a copy.' }], onSubmit: (v) => store().deleteAccount(v.pw) });
   return (
     <Page title="Profile" actions={<><Button onClick={signOut}>Sign out</Button><Button kind="gold" onClick={edit}>Edit profile</Button></>}>
       <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
@@ -48,9 +50,10 @@ export const Profile = () => {
           {me.bio && <p className="mt-5 text-soft">{me.bio}</p>}
           <dl className="mt-5 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">{[['Email', me.email], ['Phone', me.phone || 'Not set'], ['Location', me.location || 'Not set'], ['Member since', fmtDate(stampDay(me.createdAt))]].map(([l, v]) => <div key={l}><dt className="text-sm text-mute">{l}</dt><dd className="break-words">{v}</dd></div>)}</dl></Panel>
         <div className="space-y-5">
-          <Panel title="Account status"><div className="flex flex-wrap gap-2"><Tag tone="good">Active</Tag><Tag tone="gold">{me.role === 'admin' ? 'Super Admin' : 'Subscriber'}</Tag><Tag>Prototype access, no billing</Tag></div><p className="mt-4 text-sm text-mute">Last sign-in {fmtStamp(me.lastActiveAt)}</p><p className="mt-4 text-sm text-soft">Your modules: {MODULES.filter((m) => hasModule(me, m)).map((m) => MODULE_LABEL[m]).join(', ')}.</p></Panel>
-          <Panel title="Security"><Button onClick={password}>Change password</Button><p className="mt-3 text-sm text-mute">Sign-in here is simulated. Real accounts will use server-side security.</p></Panel>
-          {me.role !== 'admin' && <Panel title="Privacy"><label className="flex cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1 h-5 w-5 flex-none" checked={me.shareUsage} onChange={(e) => { store().updateProfile({ shareUsage: e.target.checked }); toast(e.target.checked ? 'Counts are now shared' : 'Counts are private again'); }} /><span>Share record counts with administrators<span className="mt-1 block text-sm text-mute">They would see how many goals or tasks you have, never what is in them. Turn it off at any time.</span></span></label></Panel>}
+          <Panel title="Account status"><div className="flex flex-wrap gap-2"><Tag tone="good">Active</Tag><Tag tone="gold">{me.role === 'admin' ? 'Super Admin' : 'Subscriber'}</Tag><Tag>{CLOUD ? 'Test access, no billing' : 'Prototype access, no billing'}</Tag></div><p className="mt-4 text-sm text-mute">Last sign-in {fmtStamp(me.lastActiveAt)}</p><p className="mt-4 text-sm text-soft">Your modules: {MODULES.filter((m) => hasModule(me, m)).map((m) => MODULE_LABEL[m]).join(', ')}.</p></Panel>
+          <Panel title="Security"><Button onClick={password}>Change password</Button><p className="mt-3 text-sm text-mute">{CLOUD ? 'Changing it signs you out on every other device.' : 'Sign-in here is simulated. Real accounts will use server-side security.'}</p></Panel>
+          {me.role !== 'admin' && <Panel title="Privacy"><label className="flex cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1 h-5 w-5 flex-none" checked={me.shareUsage} onChange={async (e) => { const on = e.target.checked, err = await store().updateProfile({ shareUsage: on }); toast(err ?? (on ? 'Counts are now shared' : 'Counts are private again')); }} /><span>Share record counts with administrators<span className="mt-1 block text-sm text-mute">They would see how many goals or tasks you have, never what is in them. Turn it off at any time.</span></span></label></Panel>}
+          {CLOUD && <Panel title="Delete account"><p className="mb-4 text-soft">Removes your account and all of your records from LifeOS.</p><Button kind="bad" onClick={erase}>Delete my account</Button></Panel>}
         </div>
       </div>
     </Page>
@@ -83,7 +86,7 @@ export const Preferences = () => {
           <p className="mt-3 text-sm text-mute">Only your account changes. Your records stay the same.</p>
         </Panel>
         <Panel title="Regional"><label htmlFor="cur" className="mb-1.5 block text-sm text-soft">Currency shown</label><select id="cur" className="field" value={ws.currency} onChange={(e) => store().patch(() => ({ currency: e.target.value }))}>{CURRENCIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select><p className="mt-2 text-sm text-mute">Changes the symbol only. Amounts are not converted.</p></Panel>
-        <Panel title="Backup"><p className="mb-4 text-soft">Your records live in this browser only. Keep a copy, or move them to another device.</p><div className="flex flex-wrap gap-2"><Button onClick={copy}>Copy backup</Button>{!embedded && <Button onClick={download}>Download backup</Button>}<Button onClick={restore}>Restore</Button></div></Panel>
+        <Panel title="Backup"><p className="mb-4 text-soft">{CLOUD ? 'Your records are saved in your account and open on every device you sign in to. You can also keep your own copy.' : 'Your records live in this browser only. Keep a copy, or move them to another device.'}</p><div className="flex flex-wrap gap-2"><Button onClick={copy}>Copy backup</Button>{!embedded && <Button onClick={download}>Download backup</Button>}<Button onClick={restore}>Restore</Button></div></Panel>
         <Panel title="Sample records"><p className="mb-4 text-soft">Replace your workspace with a fresh sample, or clear it to start with your own records.</p><div className="flex flex-wrap gap-2"><Button onClick={async () => { if (await askConfirm('Load sample records?', 'Everything in your current workspace is replaced. Copy a backup first if you need it.', 'Replace with sample')) { store().loadSample(); toast('Sample records loaded'); } }}>Load sample records</Button><Button kind="bad" onClick={async () => { if (await askConfirm('Clear your whole workspace?', 'Goals, tasks, finances, notes and everything else are removed. This cannot be undone.', 'Clear everything')) { store().clearWorkspace(); toast('Workspace cleared'); } }}>Clear workspace</Button></div></Panel>
         <Panel title="Use it like an app"><p className="text-soft">Once LifeOS has its own web address, open it in Safari, tap Share, then Add to Home Screen. In Chrome, use the menu and choose Install or Add to Home screen.</p></Panel>
       </div>
@@ -92,8 +95,8 @@ export const Preferences = () => {
 };
 
 export const Subscription = () => (
-  <Page title="Subscription" sub="Not active in this prototype. Nothing here charges you, and no payment details are collected.">
-    <Panel><div className="flex items-start gap-4"><Lock className="mt-1 flex-none text-gold" /><div><h2 className="text-[17px] font-semibold">Billing is switched off</h2><p className="mt-1 max-w-2xl text-soft">Every demo and registered account has full prototype access. These features are planned for the production version, after you approve the prototype.</p></div></div>
+  <Page title="Subscription" sub="Not active yet. Nothing here charges you, and no payment details are collected.">
+    <Panel><div className="flex items-start gap-4"><Lock className="mt-1 flex-none text-gold" /><div><h2 className="text-[17px] font-semibold">Billing is switched off</h2><p className="mt-1 max-w-2xl text-soft">{CLOUD ? 'Every account has full access during testing. These features are planned for launch.' : 'Every demo and registered account has full prototype access. These features are planned for the production version, after you approve the prototype.'}</p></div></div>
       <ul className="mt-6 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">{FUTURE_PLANS.map((f) => <li key={f.title} className="bg-panel p-5"><p className="font-semibold">{f.title}</p><p className="mt-1 text-sm text-mute">{f.detail}</p></li>)}</ul></Panel>
     <p className="text-sm text-mute">{plural(FUTURE_PLANS.length, 'feature')} planned. Prices have not been set.</p>
   </Page>

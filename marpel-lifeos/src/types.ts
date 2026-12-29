@@ -33,10 +33,14 @@ export interface ActivityEntry {
   at: string;
   actorId: string;
   actorName: string;
+  targetId?: string;
   targetName?: string;
   kind: 'auth' | 'account' | 'permission' | 'settings';
   message: string;
 }
+
+/** Someone who may register while registration is closed, and skips approval. Cloud builds only. */
+export interface Invite { email: string; name: string; modules: ModuleId[]; createdAt: string }
 
 export interface PlatformSettings {
   allowRegistration: boolean;

@@ -39,7 +39,7 @@ export const Coach = () => {
   };
   const empty = !ws.coach.length;
   return (
-    <Page title="Life coach" sub="Simulated for this prototype. It follows set rules over your own records, and no AI service is connected."
+    <Page title="Life coach" sub="Simulated for now. It follows set rules over your own records, and no AI service is connected."
       actions={!empty && <Button icon={Trash2} onClick={async () => { if (await askConfirm('Clear this conversation?', 'The messages are removed. Tasks and notes you saved stay.', 'Clear')) store().patch(() => ({ coach: [] })); }}>Clear</Button>}>
       <div className="panel mx-auto flex min-h-[calc(100dvh-300px)] max-w-[900px] flex-col">
         <div className="flex-1 space-y-6 p-5 sm:p-7">

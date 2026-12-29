@@ -4,5 +4,8 @@ import './styles.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { Crash } from './components/Crash';
+import { CLOUD } from './cloud/config';
+
+if (CLOUD) void import('./cloud/start').then((m) => m.start());
 
 createRoot(document.getElementById('root')!).render(<Crash><App /></Crash>);

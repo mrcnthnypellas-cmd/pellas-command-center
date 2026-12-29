@@ -5,6 +5,7 @@ import { NAV, NAV_ITEMS, type NavItem } from '@/nav';
 import { hasModule, store, useMe, useStore, useWs } from '@/state/store';
 import { askConfirm, go, useRoute, useUi } from '@/state/ui';
 import { buildNotices } from '@/lib/notifications';
+import { CLOUD } from '@/cloud/config';
 import { cx, money } from '@/lib/util';
 import { relDay } from '@/lib/dates';
 import * as ed from '@/modules/editors';
@@ -16,7 +17,12 @@ export const useAllowed = () => {
   return (i: NavItem) => (i.admin ? me.role === 'admin' : !i.module || hasModule(me, i.module));
 };
 export const signOut = async () => {
-  if (await askConfirm('Sign out?', 'Your records stay saved in this browser.', 'Sign out', false)) { store().logout(); go('sign-in'); }
+  if (!(await askConfirm('Sign out?', CLOUD ? 'Your records stay saved in your account.' : 'Your records stay saved in this browser.', 'Sign out', false))) return;
+  if (await store().logout()) {
+    if (!(await askConfirm('Some changes are not saved', 'LifeOS cannot reach the server. If you sign out now, your latest changes are lost.', 'Sign out anyway'))) return;
+    await store().logout(true);
+  }
+  go('sign-in');
 };
 
 const parent: Record<string, string> = { project: 'projects', 'business-profile': 'business', goal: 'goals' };
@@ -135,7 +141,7 @@ const Palette = () => {
 export const Shell = ({ children }: { children: ReactNode }) => {
   const me = useMe()!, ws = useWs();
   const { palette, menu } = useUi();
-  const { platform, saveFailed } = useStore();
+  const { platform, saveFailed, tooLarge } = useStore();
   const { page, id } = useRoute();
   const allowed = useAllowed();
   const [hidden, setHidden] = useState('');
@@ -174,7 +180,8 @@ export const Shell = ({ children }: { children: ReactNode }) => {
           <span className="max-md:hidden"><IconButton icon={LogOut} label="Sign out" onClick={signOut} /></span>
         </header>
         <main ref={main} className="flex-1 overflow-x-clip overflow-y-auto overscroll-contain"><div className="px-4 pt-6 pb-28 md:px-6 md:pb-10 xl:px-9 xl:pt-8">
-          {saveFailed && <p role="alert" className="mb-5 rounded-xl border border-bad/50 px-4 py-3 text-sm">This browser is not letting LifeOS save. Your changes will be lost when you close or refresh the page.</p>}
+          {saveFailed && <p role="alert" className="mb-5 rounded-xl border border-bad/50 px-4 py-3 text-sm">{CLOUD ? 'Your latest changes are not saved yet. Keep this page open; LifeOS saves them when the connection returns.' : 'This browser is not letting LifeOS save. Your changes will be lost when you close or refresh the page.'}</p>}
+          {tooLarge > 0 && <p role="alert" className="mb-5 rounded-xl border border-bad/50 px-4 py-3 text-sm">{tooLarge === 1 ? 'One record is' : `${tooLarge} records are`} too large to save, or your account is full. Shorten or remove what you added last.</p>}
           {platform.announcement && hidden !== platform.announcement && (
             <div className="mb-5 flex items-center gap-3 rounded-xl border border-gold/40 bg-gold/8 py-1.5 pr-2 pl-4"><p className="flex-1 text-sm">{platform.announcement}</p><IconButton icon={X} size={16} label="Hide announcement" onClick={() => setHidden(platform.announcement)} /></div>
           )}

@@ -72,6 +72,7 @@ const FormDialog = ({ form }: { form: FormSpec }) => {
   const [v, setV] = useState<Values>(form.values);
   const [error, setError] = useState('');
   const [bad, setBad] = useState('');
+  const [busy, setBusy] = useState(false);
   const dirty = useRef(false);
   const close = () => useUi.setState({ form: null });
   const cancel = async () => {
@@ -91,8 +92,9 @@ const FormDialog = ({ form }: { form: FormSpec }) => {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
   const shown = form.fields.filter((f) => !f.show || f.show(v));
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     for (const f of shown) {
       const x = v[f.name];
       const fail = (m: string) => { setBad(f.name); setError(m); document.getElementById('f-' + f.name)?.focus(); };
@@ -108,7 +110,9 @@ const FormDialog = ({ form }: { form: FormSpec }) => {
       if (f.type === 'number' || f.type === 'money') clean[f.name] = v[f.name] === '' ? 0 : v[f.name];
       if (f.type === 'text' || f.type === 'email') clean[f.name] = (v[f.name] ?? '').trim();
     }
-    const err = form.onSubmit(clean);
+    const answer = form.onSubmit(clean);
+    if (answer instanceof Promise) setBusy(true);
+    const err = answer instanceof Promise ? await answer.finally(() => setBusy(false)) : answer;
     if (err) { setBad(''); setError(err); } else if (useUi.getState().form === form) close();
   };
   return (
@@ -133,7 +137,7 @@ const FormDialog = ({ form }: { form: FormSpec }) => {
           {error && !bad && <p role="alert" className="text-sm text-bad">{error}</p>}
           <span className="flex-1" />
           <Button onClick={cancel}>Cancel</Button>
-          <button type="submit" className="btn btn-gold">{form.submit ?? 'Save'}</button>
+          <button type="submit" disabled={busy} className="btn btn-gold">{busy ? 'Saving…' : form.submit ?? 'Save'}</button>
         </div>
       </form>
     </Dialog>

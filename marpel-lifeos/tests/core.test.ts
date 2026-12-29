@@ -11,6 +11,7 @@ import { canUseModule } from '@/services/access';
 import type { Task, Transaction } from '@/types';
 
 const s = () => useStore.getState();
+const register = (d: Parameters<ReturnType<typeof s>['register']>[0]) => s().register(d) as { error?: string; pending?: boolean };
 const T = today();
 const signIn = (who: keyof typeof DEMO) => s().login(DEMO[who].email, DEMO[who].password, true);
 
@@ -42,11 +43,11 @@ describe('accounts', () => {
     expect(s().usageCounts('u-demo')).toMatchObject({ Goals: 5 });
   });
   it('registers a separate empty workspace and refuses duplicates', () => {
-    s().register({ name: 'New Person', email: 'New@x.com', password: 'abcd1234', sample: false });
+    register({ name: 'New Person', email: 'New@x.com', password: 'abcd1234', sample: false });
     expect(s().ws?.goals).toHaveLength(0);
     s().upsert('notes', { id: 'n', title: 'mine', body: '', category: '', tags: [], favorite: false, createdAt: '', updatedAt: '' });
     s().logout();
-    expect(s().register({ name: 'X', email: 'new@x.com', password: 'abcd1234', sample: false }).error).toMatch(/already exists/);
+    expect(register({ name: 'X', email: 'new@x.com', password: 'abcd1234', sample: false }).error).toMatch(/already exists/);
     signIn('subscriber');
     expect(s().ws?.notes.some((n) => n.title === 'mine')).toBe(false);
     s().logout();
@@ -69,7 +70,7 @@ describe('accounts', () => {
     signIn('admin');
     s().setPlatform({ requireApproval: true });
     s().logout();
-    expect(s().register({ name: 'P', email: 'p@x.com', password: 'abcd1234', sample: false }).pending).toBe(true);
+    expect(register({ name: 'P', email: 'p@x.com', password: 'abcd1234', sample: false }).pending).toBe(true);
     expect(s().sessionId).toBeNull();
     signIn('admin');
     s().setPlatform({ requireApproval: false });

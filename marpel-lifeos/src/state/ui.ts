@@ -31,7 +31,7 @@ export interface FormSpec {
   values: Values;
   submit?: string;
   /** Return a message to keep the form open and show it. */
-  onSubmit: (v: Values) => string | null | void;
+  onSubmit: (v: Values) => string | null | void | Promise<string | null | void>;
   onDelete?: () => void | Promise<unknown>;
 }
 interface Confirm { title: string; body: string; action: string; danger: boolean; resolve: (ok: boolean) => void }

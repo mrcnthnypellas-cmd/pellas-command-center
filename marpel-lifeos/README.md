@@ -1,8 +1,8 @@
-# MARPEL LIFEOS (prototype)
+# MARPEL LIFEOS
 
 Personal Life & Business Operating System. "Plan Your Life. Manage Your Business. Build Your Future."
 
-This is an interactive prototype for review. It is **not** production software: sign-in is simulated and all data stays in one browser. It is a standalone app and does not share code, data or a build with the Pellas Command Center in the parent folder.
+The app builds in two ways from the same screens. **Prototype** (the default): sign-in is simulated and all data stays in one browser. **Cloud**: real sign-in and a real database, tested only against a local server so far; nothing is hosted. It is a standalone app and does not share code, data or a build with the Pellas Command Center in the parent folder.
 
 ## Run it
 
@@ -20,9 +20,49 @@ npm run dev        # http://localhost:5173
 |---|---|
 | `npm run build` | Type-checks and builds a static site into `dist/` |
 | `npm run preview` | Serves the build locally |
-| `npm test` | Runs the logic tests (accounts, privacy, recurrence, finance, streaks) |
+| `npm test` | Runs the logic tests (accounts, privacy, recurrence, finance, streaks, sync) |
 
-## Demo accounts
+## Cloud version
+
+Needs Docker. Everything runs on your own computer and costs nothing.
+
+```bash
+npm run db:start     # local Supabase: database, sign-in, test mailbox
+npm run dev:cloud    # http://localhost:5173, connected to it (settings in .env.cloud)
+npm run test:cloud   # privacy and account tests against the local server
+npm run db:stop
+```
+
+Emails do not leave the computer. Read the sign-up and reset codes at http://127.0.0.1:54324. Right after `db:start`, wait about ten seconds: until then emails use a default text without the code.
+
+Register an account, then make it the first Super Admin in the database: `select private.make_admin('you@example.com');`
+
+| Where | What |
+|---|---|
+| `supabase/migrations/` | Tables, access rules, and every function that may change data |
+| `supabase/config.jsonc`, `supabase/templates/` | Sign-in rules and the emails with codes |
+| `src/cloud/sync.ts` | Saves changed records, reads newer ones, merges two devices |
+| `src/cloud/start.ts` | Replaces the prototype's sign-in and admin actions with server calls |
+| `tests/sync.test.ts`, `tests/cloud/` | Sync tests; attempts to read or change someone else's data |
+
+What holds, enforced in the database and not only in the app:
+
+- People read and write only their own records. A Super Admin is not an exception, and gets counts only from people who switch sharing on.
+- There is no direct write access to any table. Roles and status change only through admin functions, and one active admin always remains.
+- A suspended account loses access at once. Deleting an account removes its records and its name from the activity log.
+- The person who proves an email address sets the password, even if someone else registered that address first.
+
+What to know:
+
+- **Whoever holds the hosting account can read the database.** Records are protected from users and app admins, not encrypted against the project owner. The privacy policy has to say so.
+- **Module access hides screens.** It does not yet block a subscriber from storing their own records of that kind through the API. Enforce it on the server before modules are sold separately.
+- **Offline.** Changes made while disconnected are kept while the page stays open, and are lost if it is closed first. LifeOS warns about it.
+- **Two devices.** Different fields of one record are merged. For the same field, or a list inside a record such as milestones, the later save wins.
+- **Changes from another device** arrive within 30 seconds, or when the app is opened again.
+
+Before hosting it: create a separate Supabase organization, apply the migration, copy the sign-in settings and both email templates (they must show the code), set up an email sender, set rate limits, and add two-step sign-in for admins.
+
+## Demo accounts (prototype)
 
 | Role | Email | Password |
 |---|---|---|
@@ -60,10 +100,12 @@ marpel-lifeos/
     components/              Shell, UI kit, dialogs, charts, calendar, day dial
     state/                   store.ts (accounts and records), ui.ts (dialogs, routing)
     services/                storage, auth, access rules, coach/ (simulated)
+    cloud/                   Server connection and sync (cloud build only)
     lib/                     Dates, tasks, metrics, finance, notifications
     data/                    Options and sample records
     future/                  Types reserved for subscriptions (inactive)
-  tests/                     Logic tests
+  supabase/                  Database, access rules, sign-in settings, email templates
+  tests/                     Logic, sync and server tests
 ```
 
 ## Limits of the prototype
@@ -79,9 +121,9 @@ marpel-lifeos/
 
 ## Roadmap to production (after approval)
 
-1. **Foundation.** Cloud database (PostgreSQL), server API, hosted environments, automated backups.
-2. **Accounts.** Managed authentication, email verification, secure sessions, two-step sign-in for admins. Permissions and customer isolation enforced on the server and in the database (row-level security), with an audit log.
-3. **Data.** Replace `services/storage.ts` with the API, import prototype backups, add file storage and device sync.
+1. **Foundation. Built and tested locally.** Database, email verification, customer isolation, audit log, device sync, prototype backups can be restored into an account.
+2. **Hosting.** Hosted database and site, web address, email sender, automated backups with a restore test, two-step sign-in for admins.
+3. **Data.** File storage.
 4. **Mobile.** Service worker, offline use, push notifications.
 5. **AI coach.** Implement `CoachProvider` in `services/coach` on a server endpoint, with user consent and usage limits.
 6. **Subscriptions.** Build on `future/subscription.ts` with a payment gateway and hosted billing portal.

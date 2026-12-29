@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ActivityEntry, Collection, ModuleId, PlatformSettings, RecordOf, User, Workspace } from '@/types';
+import type { ActivityEntry, Collection, Invite, ModuleId, PlatformSettings, RecordOf, User, Workspace } from '@/types';
 import { MODULES } from '@/types';
 import { seedUsers, seedActivity } from '@/data/seedUsers';
 import { buildSample, emptyWorkspace } from '@/data/seed';
@@ -8,6 +8,7 @@ import { readBackup } from '@/services/backup';
 import { requireAdmin, requireOwner } from '@/services/access';
 import { STORAGE_PREFIX, isDurable, storage, tabStorage } from '@/services/storage';
 import { uid } from '@/lib/util';
+import { CLOUD } from '@/cloud/config';
 
 const vaultKey = (id: string) => `workspace.${id}`;
 const now = () => new Date().toISOString();
@@ -16,6 +17,10 @@ const defaults: PlatformSettings = {
   allowRegistration: true, requireApproval: false, announcement: '', defaultModules: [...MODULES],
 };
 
+/** The prototype answers at once; the cloud build answers after the server does. */
+type Answer<T> = T | Promise<T>;
+export const UNVERIFIED = 'Confirm your email first.';
+
 interface State {
   users: User[];
   activity: ActivityEntry[];
@@ -23,30 +28,42 @@ interface State {
   sessionId: string | null;
   ws: Workspace | null;
   saveFailed: boolean;
+  /** Records the server refused because of their size. Cloud builds only. */
+  tooLarge: number;
+  invites: Invite[];
+  boot: 'ready' | 'loading' | 'offline';
+  retry(): void;
 
-  login(email: string, password: string, keep: boolean): string | null;
-  logout(): void;
-  register(d: { name: string; email: string; password: string; sample: boolean }): { error?: string; pending?: boolean };
-  resetPassword(email: string, password: string): void;
-  changePassword(current: string, next: string): string | null;
-  updateProfile(d: Partial<Pick<User, 'name' | 'phone' | 'location' | 'headline' | 'bio' | 'shareUsage'>>): void;
+  login(email: string, password: string, keep: boolean): Answer<string | null>;
+  /** Answers "unsaved" and stays signed in when changes have not reached the server, unless forced. */
+  logout(force?: boolean): Answer<string | null>;
+  register(d: { name: string; email: string; password: string; sample: boolean }): Answer<{ error?: string; pending?: boolean; verify?: boolean }>;
+  verifyEmail(d: { email: string; code: string; sample: boolean; name?: string; password: string }): Answer<{ error?: string; pending?: boolean }>;
+  sendCode(email: string, type: 'signup' | 'recovery'): Answer<string | null>;
+  resetPassword(email: string, password: string, code?: string): Answer<string | null>;
+  changePassword(current: string, next: string): Answer<string | null>;
+  deleteAccount(password: string): Answer<string | null>;
+  updateProfile(d: Partial<Pick<User, 'name' | 'phone' | 'location' | 'headline' | 'bio' | 'shareUsage'>>): Answer<string | null>;
 
-  createUser(d: Partial<User> & { name: string; email: string; password: string }): string | null;
-  updateUser(id: string, d: Partial<Omit<User, 'id' | 'passcode'>>, note?: string): string | null;
-  deleteUser(id: string): string | null;
-  setPlatform(d: Partial<PlatformSettings>): void;
-  usageCounts(id: string): Record<string, number> | null;
+  createUser(d: Partial<User> & { name: string; email: string; password: string }): Answer<string | null>;
+  cancelInvite(email: string): Answer<string | null>;
+  updateUser(id: string, d: Partial<Omit<User, 'id' | 'passcode'>>, note?: string): Answer<string | null>;
+  deleteUser(id: string): Answer<string | null>;
+  setPlatform(d: Partial<PlatformSettings>): Answer<string | null>;
+  usageCounts(id: string): Answer<Record<string, number> | null>;
 
   patch(fn: (ws: Workspace) => Partial<Workspace>): void;
   upsert<K extends Collection>(col: K, rec: RecordOf<K>): void;
   remove(col: Collection, id: string): void;
   loadSample(): void;
   clearWorkspace(): void;
+  replaceWorkspace(ws: Workspace): void;
   importWorkspace(raw: string): string | null;
   resetDemo(): void;
 }
 
 const boot = () => {
+  if (CLOUD) return { users: [], activity: [], platform: defaults, sessionId: null, ws: null };
   let users = storage.read<User[]>('users');
   let activity = storage.read<ActivityEntry[]>('activity');
   if (!users) {
@@ -73,6 +90,10 @@ export function openWorkspace(actor: User | null, ownerId: string): Workspace {
 const lastAdmin = (users: User[], id: string) =>
   !users.some((u) => u.id !== id && u.role === 'admin' && u.status === 'active');
 
+let notify: ((ws: Workspace) => void) | null = null;
+/** The cloud build saves through this instead of the browser's storage. */
+export const onWorkspaceChange = (fn: (ws: Workspace) => void) => { notify = fn; };
+
 export const useStore = create<State>((set, get) => {
   const save = (key: string, value: unknown) => {
     const ok = storage.write(key, value) && isDurable;
@@ -88,7 +109,7 @@ export const useStore = create<State>((set, get) => {
   const setWs = (ws: Workspace) => {
     requireOwner(me(), ws.ownerId);
     set({ ws });
-    save(vaultKey(ws.ownerId), ws);
+    if (CLOUD) notify?.(ws); else save(vaultKey(ws.ownerId), ws);
   };
   const endSession = () => {
     storage.remove('session');
@@ -100,7 +121,11 @@ export const useStore = create<State>((set, get) => {
 
   return {
     ...boot(),
-    saveFailed: !isDurable,
+    saveFailed: !CLOUD && !isDurable,
+    tooLarge: 0,
+    invites: [],
+    boot: CLOUD ? 'loading' : 'ready',
+    retry() {},
 
     login(email, password, keep) {
       const r = checkLogin(get().users, email, password);
@@ -117,6 +142,7 @@ export const useStore = create<State>((set, get) => {
       const u = me();
       if (u) log('auth', 'Signed out', u);
       endSession();
+      return null;
     },
     register({ name, email, password, sample }) {
       const { platform, users } = get();
@@ -138,11 +164,16 @@ export const useStore = create<State>((set, get) => {
       }
       return { pending };
     },
+    verifyEmail: () => ({}),
+    sendCode: (email) => (emailTaken(email) ? null : 'No account in this browser uses that email.'),
+    deleteAccount: () => null,
+    cancelInvite: () => null,
     resetPassword(email, password) {
       const u = get().users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
-      if (!u) return;
+      if (!u) return 'No account in this browser uses that email.';
       setUsers(get().users.map((x) => (x.id === u.id ? { ...x, passcode: obscure(password, x.email) } : x)));
       log('auth', 'Reset password from the sign-in page', u);
+      return null;
     },
     changePassword(current, next) {
       const u = me();
@@ -154,9 +185,10 @@ export const useStore = create<State>((set, get) => {
     },
     updateProfile(d) {
       const u = me();
-      if (!u) return;
+      if (!u) return 'Sign in again.';
       setUsers(get().users.map((x) => (x.id === u.id ? { ...x, ...d } : x)));
       log('account', 'Updated own profile', { ...u, ...d });
+      return null;
     },
 
     createUser({ password, ...d }) {
@@ -206,6 +238,7 @@ export const useStore = create<State>((set, get) => {
       set({ platform });
       save('platform', platform);
       log('settings', 'Changed platform settings', actor);
+      return null;
     },
     /** Record counts only, and only for accounts whose owner opted in. Contents never leave the owner's session. */
     usageCounts(id) {
@@ -238,6 +271,7 @@ export const useStore = create<State>((set, get) => {
       const u = me();
       if (u) setWs({ ...emptyWorkspace(u.id), currency: get().ws?.currency ?? 'PHP', theme: get().ws?.theme ?? 'gold' });
     },
+    replaceWorkspace: setWs,
     importWorkspace(raw) {
       const u = me();
       if (!u) return 'Sign in first.';
@@ -256,7 +290,7 @@ export const useStore = create<State>((set, get) => {
 });
 
 /** Follows changes made in another tab, including being suspended or signed out there. */
-if (typeof window !== 'undefined')
+if (typeof window !== 'undefined' && !CLOUD)
   window.addEventListener('storage', (e) => {
     if (!e.key || e.key.startsWith(STORAGE_PREFIX)) useStore.setState(boot());
   });
