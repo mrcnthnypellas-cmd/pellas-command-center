@@ -65,3 +65,5 @@ export const relMid = (s: string, now = today()) => relDay(s, now).replace(/^(To
 export const fmtStamp = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Never';
 export const stampDay = (iso: string) => toYmd(new Date(iso));
+
+export const greetingAt = (hour: number) => hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';

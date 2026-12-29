@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, GripVertical, LayoutGrid, Maximize2, Plus, X } from 'lucide-react';
 import type { ModuleId, WidgetPlacement, Workspace } from '@/types';
-import { addDays, fmtDay, fmtLong, fmtMonthShort, fmtTime, fromMinutes, monthKey, relDay, relMid, startOfWeek, today } from '@/lib/dates';
+import { addDays, fmtDay, fmtLong, fmtMonthShort, fmtTime, fromMinutes, monthKey, relDay, relMid, startOfWeek, today, greetingAt } from '@/lib/dates';
 import { summary, inMonth, monthlySeries, netWorth } from '@/lib/finance';
 import { activeGoals, goalHealth, habitRate, isHabitDue, productivity, projectProgress, streak, weeklyTrend } from '@/lib/metrics';
 import { buildNotices } from '@/lib/notifications';
@@ -34,7 +34,7 @@ const Day = () => {
       </Dial>
       <div className="max-xl:order-first">
         <p className="text-soft">{fmtLong(T)}</p>
-        <h1 className="mt-1 font-display text-[32px] leading-[1.1] sm:text-[42px]">{h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}, {firstName(me.name)}</h1>
+        <h1 className="mt-1 font-display text-[32px] leading-[1.1] sm:text-[42px]">{greetingAt(h)}, {firstName(me.name)}</h1>
         {planner && <>
           <p className="mt-2 text-soft">{mine.length ? `${done} of ${plural(mine.length, 'item')} done today.` : 'Nothing is planned for today yet.'}</p>
           <div className="mt-5 flex items-center justify-between"><h2 className="text-[17px] font-semibold">Today’s priorities</h2><Button kind="text" icon={Plus} onClick={() => editTask()}>Add</Button></div>
