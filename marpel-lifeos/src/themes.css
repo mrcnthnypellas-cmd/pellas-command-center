@@ -179,6 +179,7 @@
   --color-black: #3b262040;
 }
 [data-theme='library'] section.bg-nav { --color-nav: #f7e9e2; }
+[data-theme='library'] .intro { --color-nav: #efd6ca; --color-glow: #fffaf6; }
 [data-theme='library'] :is(aside, header, nav).bg-nav {
   color-scheme: dark; color: var(--color-ink);
   --color-panel: #5b3f31;

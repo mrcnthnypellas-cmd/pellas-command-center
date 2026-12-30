@@ -217,7 +217,7 @@ export const Auth = () => {
   const now = useMinute(), choosing = useStore((s) => s.choosing);
   return (
     <div className="grid min-h-full lg:grid-cols-[1.15fr_1fr]">
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-[radial-gradient(90%_70%_at_50%_42%,var(--color-glow),var(--color-nav)_70%)] p-10 lg:flex">
+      <div className="intro relative hidden flex-col justify-between overflow-hidden bg-[radial-gradient(90%_70%_at_50%_42%,var(--color-glow),var(--color-nav)_70%)] p-10 lg:flex">
         <Wordmark size={40} />
         <div className="mx-auto w-full max-w-[min(500px,58vh)]"><Dial tasks={DAY} now={now}><span className="font-display text-[42px] leading-none text-ink">{fmtTime(fromMinutes(now)).replace(/ .M/, '')}</span></Dial></div>
         <div><p className="font-display text-[26px] leading-snug">Plan Your Life. Manage Your Business.<br />Build Your Future.</p><p className="mt-2 text-soft">Personal Life &amp; Business Operating System</p></div>

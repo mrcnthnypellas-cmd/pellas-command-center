@@ -146,7 +146,7 @@ describe('themes', () => {
     s().loadSample();
     expect(s().ws?.theme).toBe('blush');
     signIn('admin');
-    expect(s().ws?.theme).toBe('gold');
+    expect(s().ws?.theme).toBe('library');
     signIn('subscriber');
     expect(s().ws?.theme).toBe('blush');
   });

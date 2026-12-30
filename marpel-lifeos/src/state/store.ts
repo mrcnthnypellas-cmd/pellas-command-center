@@ -1,3 +1,4 @@
+import { DEFAULT_THEME } from '@/data/themes';
 import { create } from 'zustand';
 import type { ActivityEntry, Collection, ModuleId, PlatformSettings, RecordOf, User, Workspace } from '@/types';
 import { MODULES } from '@/types';
@@ -283,11 +284,11 @@ export const useStore = create<State>((set, get) => {
     },
     loadSample() {
       const u = me();
-      if (u) setWs({ ...buildSample(u.id, u.role === 'admin' ? 'owner' : 'subscriber'), theme: get().ws?.theme ?? 'gold' });
+      if (u) setWs({ ...buildSample(u.id, u.role === 'admin' ? 'owner' : 'subscriber'), theme: get().ws?.theme ?? DEFAULT_THEME });
     },
     clearWorkspace() {
       const u = me();
-      if (u) setWs({ ...emptyWorkspace(u.id), currency: get().ws?.currency ?? 'PHP', theme: get().ws?.theme ?? 'gold' });
+      if (u) setWs({ ...emptyWorkspace(u.id), currency: get().ws?.currency ?? 'PHP', theme: get().ws?.theme ?? DEFAULT_THEME });
     },
     replaceWorkspace: setWs,
     importWorkspace(raw) {

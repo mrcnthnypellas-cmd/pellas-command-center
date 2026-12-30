@@ -1,4 +1,5 @@
 /** Connects the store to the server: real sign-in, private records, admin tools. Loaded only in cloud builds. */
+import { DEFAULT_THEME } from '@/data/themes';
 import { createClient, type AuthError, type Session } from '@supabase/supabase-js';
 import { loginEmail } from '@/services/auth';
 import { greet } from '@/lib/voice';
@@ -349,7 +350,7 @@ export const start = () => {
     setPlatform: (d) => attempt(async () => { await call('admin_set_platform', { p: d }); await loadPlatform(); await loadAdmin(); }),
     usageCounts: (id) => call<Record<string, number> | null>('admin_usage_counts', { p_id: id }).catch(() => null),
     resetDemo: () => {},
-    loadSample: () => { const u = me(); if (u) state().replaceWorkspace({ ...buildSample(u.id, u.role === 'admin' ? 'owner' : 'subscriber'), theme: state().ws?.theme ?? 'gold' }); },
+    loadSample: () => { const u = me(); if (u) state().replaceWorkspace({ ...buildSample(u.id, u.role === 'admin' ? 'owner' : 'subscriber'), theme: state().ws?.theme ?? DEFAULT_THEME }); },
   });
 
   // Another tab signed out, or signed in as someone else.

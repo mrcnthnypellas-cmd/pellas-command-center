@@ -2,6 +2,7 @@
 import type {
   Bill, ChecklistItem, Goal, GoalEvent, Habit, Horizon, Note, Order, Priority, Project, Task, Transaction, TxType, WidgetPlacement, Workspace,
 } from '@/types';
+import { DEFAULT_THEME } from '@/data/themes';
 import { addDays, monthEnd, monthKey, monthStart, shiftMonth, startOfWeek, today, weekday } from '@/lib/dates';
 import { sampleBooks } from '@/lib/books';
 import { withOrder } from '@/lib/finance';
@@ -19,7 +20,7 @@ export const emptyWorkspace = (ownerId: string): Workspace => ({
   savingsGoals: [], assets: [], budgets: [], bills: [], orders: [], books: [], openingCash: 0, notes: [], exercises: [], sleep: [], dayActivities: [],
   water: {}, routines: [], wellness: { water: 8, sleepHours: 7.5, exerciseMinutes: 150, steps: 8000 }, reviews: [],
   visionStatements: { 1: '', 3: '', 5: '' }, visionItems: [], coach: [], widgets: DEFAULT_WIDGETS,
-  readNotifications: [], dismissedNotifications: [], currency: 'PHP', theme: 'gold',
+  readNotifications: [], dismissedNotifications: [], currency: 'PHP', theme: DEFAULT_THEME,
 });
 
 type Persona = 'owner' | 'subscriber';
