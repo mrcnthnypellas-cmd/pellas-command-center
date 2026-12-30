@@ -121,7 +121,7 @@
   --color-hand: #2a2438;
   --color-black: #2a243840; /* softer shadows on light surfaces */
 }
-[data-theme='rose'], [data-theme='blush'], [data-theme='lavender'] {
+[data-theme='rose'], [data-theme='blush'], [data-theme='lavender'], [data-theme='library'] {
   --color-chip: color-mix(in srgb, var(--color-gold) 22%, var(--color-panel));
   --color-block: color-mix(in srgb, var(--color-gold) 13%, var(--color-panel));
   --color-block2: color-mix(in srgb, var(--color-gold) 19%, var(--color-panel));
@@ -131,7 +131,69 @@
   --color-crit2: color-mix(in srgb, var(--color-bad) 23%, var(--color-panel));
   --color-todaycol: color-mix(in srgb, var(--color-gold) 6%, var(--color-panel));
 }
-[data-theme='blush'] dialog::backdrop, [data-theme='lavender'] dialog::backdrop { background: #2a203099; }
+[data-theme='blush'] dialog::backdrop, [data-theme='lavender'] dialog::backdrop, [data-theme='library'] dialog::backdrop { background: #2a203099; }
 [data-theme='rose'] select.field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23d9929b' stroke-width='1.6'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E"); }
 [data-theme='blush'] select.field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23a34d63' stroke-width='1.6'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E"); }
 [data-theme='lavender'] select.field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%236f57a6' stroke-width='1.6'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E"); }
+[data-theme='library'] select.field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%238a3350' stroke-width='1.6'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E"); }
+/* Cream pages, plum accents, and the bookcase's dark wood around them. */
+[data-theme='library'] {
+  color-scheme: light;
+  --color-base: #fbf1ec;
+  --color-panel: #fffaf6;
+  --color-raised: #f7e7e1;
+  --color-line: #eedcd2;
+  --color-edge: #a08577;
+  --color-ink: #3b2620;
+  --color-soft: #63493f;
+  --color-mute: #755b51;
+  --color-gold: #8a3350;
+  --color-champagne: #762641;
+  --color-good: #2f7350;
+  --color-warn: #87590f;
+  --color-bad: #ab3a2c;
+  --color-s1: #a8476a;
+  --color-s2: #2f78b0;
+  --color-s3: #b8741a;
+  --color-s4: #1f8a72;
+  --color-s5: #7a62c0;
+  --color-nav: #4c3327;
+  --color-well: #fffdfb;
+  --color-rule: #dcc3b7;
+  --color-ongold: #fff6f2;
+  --color-glow: #f3dbd3;
+  --color-doneb: #8fae95;
+  --color-badink: #97291c;
+  --color-sheen1: #98405d;
+  --color-sheen2: #862f4c;
+  --color-sheen3: #752540;
+  --color-face1: #fffdfa;
+  --color-face2: #fcf1ea;
+  --color-face3: #f0dbcf;
+  --color-night: #ecd6ca;
+  --color-bezel1: #b98a63;
+  --color-bezel2: #6a432d;
+  --color-dialdone: #dcc0b0;
+  --color-dialevent: #762641;
+  --color-hand: #3b2620;
+  --color-black: #3b262040;
+}
+[data-theme='library'] section.bg-nav { --color-nav: #f7e9e2; }
+[data-theme='library'] :is(aside, header, nav).bg-nav {
+  color-scheme: dark; color: var(--color-ink);
+  --color-panel: #5b3f31;
+  --color-raised: #644636;
+  --color-line: #6b4b3a;
+  --color-edge: #a98a76;
+  --color-rule: #7d5a47;
+  --color-block: #694836;
+  --color-ink: #fbeee2;
+  --color-soft: #e6d0bf;
+  --color-mute: #d0b5a2;
+  --color-gold: #e6b877;
+  --color-champagne: #f6dcae;
+  --color-ongold: #3b2417;
+  --color-sheen1: #f6dfc0;
+  --color-sheen2: #e6c093;
+  --color-sheen3: #d3a473;
+}
