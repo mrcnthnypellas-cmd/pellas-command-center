@@ -52,11 +52,11 @@ describe('private records', () => {
     const { data } = await ana.c.from('records').select('rev').like('id', 'p%-%');
     expect(new Set(data!.map((r) => r.rev)).size).toBe(100);
   });
-  it('accept bills and orders, private like the rest', async () => {
-    const { data } = await save(ana, [item('w', { id: 'w', name: 'private' }, 0, 'bills'), item('o', { id: 'o', item: 'private' }, 0, 'orders')]);
-    expect(data.map((x: { error?: string }) => x.error)).toEqual([undefined, undefined]);
-    expect((await ana.c.from('records').select('id').in('collection', ['bills', 'orders'])).data).toHaveLength(2);
-    for (const p of [ben, boss]) expect((await p.c.from('records').select('id').in('collection', ['bills', 'orders'])).data).toEqual([]);
+  it('accept bills, orders and books, private like the rest', async () => {
+    const { data } = await save(ana, [item('w', { id: 'w', name: 'private' }, 0, 'bills'), item('o', { id: 'o', item: 'private' }, 0, 'orders'), item('k', { id: 'k', title: 'private' }, 0, 'books')]);
+    expect(data.map((x: { error?: string }) => x.error)).toEqual([undefined, undefined, undefined]);
+    expect((await ana.c.from('records').select('id').in('collection', ['bills', 'orders', 'books'])).data).toHaveLength(3);
+    for (const p of [ben, boss]) expect((await p.c.from('records').select('id').in('collection', ['bills', 'orders', 'books'])).data).toEqual([]);
   });
   it('refuse unknown kinds and oversized records without failing the rest', async () => {
     const { data } = await save(ana, [item('a', {}, 0, 'hack'), item('big', { t: 'x'.repeat(300_000) }), item('ok', { id: 'ok' })]);

@@ -1,0 +1,62 @@
+/* The Library keeps its own cream, blush and wood look in every app theme. */
+.library-tones {
+  color-scheme: light; color: var(--color-ink);
+  --brass: #a8752f;
+  --color-base: #fbf1ec; --color-panel: #fffaf6; --color-raised: #f7e7e1; --color-line: #eedcd2; --color-edge: #a08577; --color-rule: #dcc3b7;
+  --color-ink: #3b2620; --color-soft: #63493f; --color-mute: #7a6056; --color-well: #fffdfb; --color-chip: #f0d9d2;
+  --color-gold: #8a3350; --color-champagne: #762641; --color-ongold: #fff6f2; --color-sheen1: #98405d; --color-sheen2: #862f4c; --color-sheen3: #752540;
+  --color-good: #3f7050; --color-warn: #87590f; --color-bad: #ab3a2c;
+}
+.font-book { font-family: 'Gloock', 'Marcellus', Georgia, serif; font-weight: 400; }
+.library { position: relative; isolation: isolate; background: var(--color-base); margin: -24px -16px -112px; padding: 24px 16px 130px; min-height: 100dvh; }
+.library .panel { box-shadow: 0 10px 30px -22px #6b3a2a88; }
+.btn-soft { background: var(--color-chip); color: var(--color-champagne); border-radius: 99px; min-height: 40px; }
+.btn-soft:hover { background: #e9c9c1; }
+.page-input { appearance: textfield; }
+.page-input::-webkit-inner-spin-button { display: none; }
+/* Evening sky behind the title */
+.library-sky {
+  position: absolute; inset: 0 0 auto; height: 230px; z-index: -1;
+  background:
+    radial-gradient(46% 26% at 84% 30%, #fff1e4cc, transparent),
+    radial-gradient(38% 20% at 60% 52%, #fbdcd6cc, transparent),
+    radial-gradient(60% 18% at 92% 62%, #e7bccbaa, transparent),
+    linear-gradient(180deg, #cdb6d6, #ebbfc3 45%, #f8d9c8 75%, transparent);
+  -webkit-mask: linear-gradient(105deg, transparent 22%, #000 78%), linear-gradient(#000 45%, transparent); -webkit-mask-composite: source-in;
+  mask: linear-gradient(105deg, transparent 22%, #000 78%), linear-gradient(#000 45%, transparent); mask-composite: intersect;
+}
+.book-cover {
+  display: block; position: relative; aspect-ratio: 2 / 3; overflow: hidden; container-type: inline-size; border-radius: 2px 5px 5px 2px;
+  box-shadow: 0 1px 1px #0003, 5px 9px 16px -6px #2a140c99;
+}
+.book-cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #0003, #fff3 3%, #0002 6%, transparent 10%, transparent 80%, #fff1); }
+/* The bookcase: one wall, with a plank under every row however many rows the books need */
+.bookcase { border-radius: 20px; padding: 6px 0 22px; background: radial-gradient(90% 60% at 50% 0, #6a4a38, transparent), #4c3327; box-shadow: inset 0 0 0 7px #65432f, inset 0 14px 40px #1d0f0899, 0 18px 40px -26px #3b1d10; }
+.case-tag { display: inline-block; background: #ecd9c0; color: #4a2f22; font-size: 14px; font-weight: 600; padding: 4px 12px; border-radius: 5px; box-shadow: 0 1px 2px #0005; }
+.case-add { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 12px; border-radius: 9px; color: #f0dcc6; font-size: 14.5px; }
+.case-add:hover { background: #fff1; }
+.bookcase :focus-visible { outline-color: #f6dcae; }
+.shelf {
+  --w: 128px; --gap: 22px; --stand: 214px; --plank: 15px; --under: 92px; --row: calc(var(--stand) + var(--plank) + var(--under));
+  display: flex; flex-wrap: wrap; column-gap: var(--gap); padding: 0 14px; margin: 0 -10px;
+  background:
+    linear-gradient(180deg, transparent var(--stand), #b98a63 0, #a5744f calc(var(--stand) + 3px), #8d5f40 calc(var(--stand) + 4px), #744a31 calc(var(--stand) + var(--plank)), #2a150b77 0, transparent calc(var(--stand) + var(--plank) + 12px)) 0 0 / 100% var(--row);
+}
+.shelf-item { height: var(--row); }
+.shelf-book { display: block; width: var(--w); text-align: left; }
+.stand { display: flex; align-items: flex-end; height: var(--stand); padding-bottom: 0; }
+.stand .book-cover, .spine { transition: transform .22s cubic-bezier(.2, .8, .3, 1); }
+.shelf-book:hover .book-cover, .spine:hover { transform: translateY(-9px); }
+.caption { display: block; padding-top: calc(var(--plank) + 9px); }
+.slot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: var(--w); height: calc(var(--w) * 1.42); margin-top: calc(var(--stand) - var(--w) * 1.42); padding: 8px; border: 1.5px dashed #c9a78a; border-bottom: 0; border-radius: 4px 4px 0 0; color: #f0dcc6; font-size: 14px; }
+.shelf-short { --under: 72px; }
+.shelf-spines { --gap: 3px; --stand: 212px; --under: 20px; }
+.shelf-spines .shelf-item { display: flex; align-items: flex-end; padding-bottom: calc(var(--plank) + var(--under)); }
+.shelf-spines .slot { margin-top: 0; }
+.spine { position: relative; display: flex; align-items: center; justify-content: center; border-radius: 4px 4px 1px 1px; padding: 22px 0; box-shadow: 2px 0 5px #0005; }
+.spine::before, .spine::after { content: ''; position: absolute; inset-inline: 0; height: 5px; border-block: 1px solid var(--band); }
+.spine::before { top: 11px; } .spine::after { bottom: 11px; }
+.spine span { writing-mode: vertical-rl; max-height: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 14px/1.15 'Gloock', Georgia, serif; }
+@media (min-width: 768px) { .library { margin: -24px -24px -40px; padding: 24px 24px 56px; } }
+@media (min-width: 1280px) { .library { margin: -32px -36px -40px; padding: 24px 36px 56px; } }
+@media (max-width: 639px) { .shelf { --w: calc((100vw - 108px) / 3); --gap: 14px; --stand: calc(var(--w) * 1.5 + 18px); --under: 104px; } .shelf-short { --under: 84px; } .shelf-spines { --gap: 3px; --stand: 212px; --under: 20px; } }

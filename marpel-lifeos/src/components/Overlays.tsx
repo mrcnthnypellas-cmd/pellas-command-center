@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Plus, X } from 'lucide-react';
-import { askConfirm, dropToast, useUi, type Field, type FormSpec, type Values } from '@/state/ui';
+import { askConfirm, dropToast, useRoute, useUi, type Field, type FormSpec, type Values } from '@/state/ui';
 import type { ChecklistItem } from '@/types';
+import { readCover } from '@/lib/books';
 import { cx, uid } from '@/lib/util';
 import { Button, IconButton } from './ui';
 
@@ -41,6 +42,24 @@ const ChecklistInput = ({ value, onChange, dated, label }: { value: ChecklistIte
   );
 };
 
+const ImageInput = ({ id, value, set }: { id: string; value: string; set: (x: string) => void }) => {
+  const [note, setNote] = useState('');
+  const pick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setNote('Preparing the picture…');
+    try { set(await readCover(file)); setNote(''); } catch { setNote('This picture could not be opened. Try a JPG or PNG.'); }
+  };
+  return (
+    <div className="flex items-center gap-4">
+      {value && <img src={value} alt="Chosen cover" className="h-30 w-20 rounded object-cover" />}
+      <div><div className="flex flex-wrap gap-2"><label className="btn btn-line relative focus-within:outline-2 focus-within:outline-gold">{value ? 'Change picture' : 'Upload picture'}<input id={id} type="file" accept="image/*" className="sr-only" onChange={pick} /></label>{value && <Button kind="text" onClick={() => set('')}>Remove</Button>}</div>
+        <p role="status" className="mt-1.5 text-[13px] text-mute">{note}</p></div>
+    </div>
+  );
+};
+
 const Input = ({ f, v, set, id }: { f: Field; v: Values; set: (x: unknown) => void; id: string }) => {
   const val = v[f.name];
   switch (f.type) {
@@ -63,6 +82,7 @@ const Input = ({ f, v, set, id }: { f: Field; v: Values; set: (x: unknown) => vo
     case 'checklist': return <ChecklistInput value={val ?? []} onChange={set} dated={f.dated} label={f.label} />;
     case 'tags': return <input id={id} className="field" value={val ?? ''} placeholder={f.placeholder ?? 'Separate with commas'} onChange={(e) => set(e.target.value)} />;
     case 'number': case 'money': return <input id={id} className="field" type="number" inputMode="decimal" min={f.min ?? 0} max={f.max} step={f.step ?? 'any'} value={val ?? ''} placeholder={f.placeholder} onChange={(e) => set(e.target.value === '' ? '' : +e.target.value)} />;
+    case 'image': return <ImageInput id={id} value={val ?? ''} set={set} />;
     case 'note': return null;
     default: return <input id={id} className="field" type={f.type} value={val ?? ''} placeholder={f.placeholder} autoComplete={f.type === 'password' ? 'new-password' : 'off'} onChange={(e) => set(e.target.value)} />;
   }
@@ -146,9 +166,10 @@ const FormDialog = ({ form }: { form: FormSpec }) => {
 
 export const Overlays = () => {
   const { form, confirm, toasts } = useUi();
+  const tones = useRoute().page === 'library' && 'library-tones';
   const settle = (ok: boolean) => { useUi.setState({ confirm: null }); confirm?.resolve(ok); };
   return (
-    <>
+    <div className={tones || undefined}>
       {form && <FormDialog key={form.key} form={form} />}
       {confirm && (
         <Dialog key={confirm.title} onClose={() => settle(false)} label={confirm.title} className="w-[min(440px,calc(100vw-32px))]">
@@ -170,6 +191,6 @@ export const Overlays = () => {
           </div>
         ))}
       </div>
-    </>
+    </div>
   );
 };

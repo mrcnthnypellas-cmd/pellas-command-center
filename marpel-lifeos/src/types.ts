@@ -193,6 +193,22 @@ export interface Bill {
   /** What a month's bill came to. A month that is not here uses the usual amount. An amount of 0 means no bill that month. */
   months: Record<string, { amount: number; notes: string }>;
 }
+export type BookStatus = 'reading' | 'want' | 'finished' | 'hold' | 'dnf';
+export interface Book {
+  id: string;
+  title: string;
+  author: string;
+  genre: string;
+  pages: number;
+  page: number;
+  status: BookStatus;
+  /** A small JPEG as a data address, or empty for a drawn cover. */
+  cover: string;
+  finishedOn: string;
+  /** 1 to 5, or 0 when not rated. */
+  rating: number;
+  notes: string;
+}
 export type OrderStatus = 'to-pay' | 'paid' | 'refunded';
 export interface Order {
   id: string;
@@ -290,6 +306,7 @@ export interface Workspace {
   budgets: Budget[];
   bills: Bill[];
   orders: Order[];
+  books: Book[];
   openingCash: number;
   notes: Note[];
   exercises: Exercise[];

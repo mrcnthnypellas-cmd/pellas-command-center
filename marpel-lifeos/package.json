@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@fontsource-variable/hanken-grotesk": "^6.0.1",
+    "@fontsource/gloock": "^6.0.0",
     "@fontsource/marcellus": "^6.0.0",
     "@supabase/supabase-js": "^2.121.0",
     "lucide-react": "^1.96.0",

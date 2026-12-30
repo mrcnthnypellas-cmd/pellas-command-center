@@ -101,6 +101,7 @@ Preferences offers four: Black & Gold (default), Rose Gold, Blush and Lavender. 
 6. **Planner.** Add a daily repeating task and complete it; the next one is created. Drag blocks in Day and Week.
 7. **Business and projects.** Add a business, a project and an expense. Drag cards on the board, or use the menu on each card. Check List, Calendar and Timeline.
 8. **Finance.** Record income, an expense and a debt payment. Charts, budgets and net worth follow. In Bills, add a monthly bill and mark it paid; in Shopping, add an order. Paid ones appear in Transactions by themselves; orders to pay or refunded do not count.
+   **Library** (under Mind, part of Knowledge vault access). Continue a book, save a page, move it between shelves, add one with a picture. Covers are shrunk on the device before saving.
 9. **Vault, reviews, coach.** Search notes with Ctrl+K. Save a weekly and a monthly review. Ask the coach a suggested question and use its buttons.
 10. **Start over.** Admin, Platform settings, Reset demo.
 

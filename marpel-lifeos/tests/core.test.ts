@@ -8,9 +8,10 @@ import { buildNotices } from '@/lib/notifications';
 import { buildSample, emptyWorkspace } from '@/data/seed';
 import { DEMO } from '@/data/seedUsers';
 import { openWorkspace, useStore } from '@/state/store';
+import { libraryStats, moveBook, progress, setPage } from '@/lib/books';
 import { readBackup } from '@/services/backup';
 import { canUseModule } from '@/services/access';
-import type { Bill, Order, Task, Transaction } from '@/types';
+import type { Bill, Book, Order, Task, Transaction } from '@/types';
 
 const s = () => useStore.getState();
 const register = (d: Parameters<ReturnType<typeof s>['register']>[0]) => s().register(d) as { error?: string; pending?: boolean };
@@ -240,5 +241,26 @@ describe('bills and online orders', () => {
     const { bills: _b, orders: _o, ...old } = ws;
     expect(readBackup(JSON.stringify(old), 'x')).toMatchObject({ ws: { bills: [], orders: [] } });
     expect(readBackup(JSON.stringify({ ...ws, bills: [{ ...ws.bills[0], months: { '2027-01': 5 } }] }), 'x')).toHaveProperty('error');
+  });
+});
+
+describe('library', () => {
+  const b: Book = { id: 'k', title: 'T', author: 'A', genre: 'Fiction', pages: 300, page: 100, status: 'reading', cover: '', finishedOn: '', rating: 0, notes: '' };
+  it('keeps page, shelf and date in step', () => {
+    expect(progress(b)).toBe(33);
+    expect(progress({ ...b, page: 299 })).toBe(99);
+    expect(setPage(b, 150)).toMatchObject({ page: 150, status: 'reading' });
+    expect(setPage(b, 999, '2027-01-05')).toMatchObject({ page: 300, status: 'finished', finishedOn: '2027-01-05' });
+    expect(setPage({ ...b, page: 0, status: 'want' }, 10).status).toBe('reading');
+    expect(setPage({ ...b, status: 'hold' }, 100).status).toBe('hold');
+    const done = moveBook(b, 'finished', '2027-01-05');
+    expect(done).toMatchObject({ page: 300, finishedOn: '2027-01-05' });
+    expect(setPage(done, 40)).toMatchObject({ page: 40, status: 'reading', finishedOn: '' });
+    expect(moveBook(done, 'reading')).toMatchObject({ page: 0, finishedOn: '' });
+    expect(moveBook(b, 'hold').page).toBe(100);
+  });
+  it('adds up the statistics', () => {
+    expect(libraryStats([b, { ...b, id: '2', status: 'finished', page: 300 }, { ...b, id: '3', status: 'want', page: 0 }])).toEqual({ total: 3, reading: 1, finished: 1, want: 1, read: 400, all: 900, overall: 44 });
+    expect(libraryStats([]).overall).toBe(0);
   });
 });

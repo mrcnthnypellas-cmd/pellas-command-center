@@ -1,11 +1,12 @@
 /** Every create/edit form in the app. Screens call these; the shared dialog renders them. */
 import type {
-  Asset, Bill, Budget, Business, Collection, Goal, Habit, Note, Obligation, Order, Project, RecordOf, SavingsGoal, Stage, Task, Transaction, VisionItem, Workspace,
+  Asset, Bill, Book, Budget, Business, Collection, Goal, Habit, Note, Obligation, Order, Project, RecordOf, SavingsGoal, Stage, Task, Transaction, VisionItem, Workspace,
 } from '@/types';
 import {
   EXPENSE_CATEGORIES, GOAL_CATEGORIES, GOAL_STATUSES, HABIT_AREAS, INCOME_CATEGORIES, NOTE_CATEGORIES, ORDER_CATEGORIES, ORDER_STATUSES, PRIORITIES, PROJECT_CATEGORIES,
   PROJECT_STATUSES, RECURRENCES, SHOP_APPS, SHOPPING, STAGES, TX_TYPES, VISION_AREAS,
 } from '@/data/options';
+import { BOOK_STATUSES, GENRES, moveBook } from '@/lib/books';
 import { addDays, fmtDate, fmtDay, fmtMonth, monthKey, shiftMonth, today } from '@/lib/dates';
 import { checklistProgress, withProgress } from '@/lib/metrics';
 import { setStage } from '@/lib/tasks';
@@ -297,6 +298,33 @@ export const editAsset = ({ rec }: Opts<Asset> = {}) => {
     onSubmit: (v) => put('assets', { ...base, ...v } as Asset, 'Saved'),
   });
 };
+/* ---- books ---- */
+export const editBook = ({ rec, preset }: Opts<Book> = {}) => {
+  const base: Book = { id: uid(), title: '', author: '', genre: 'Fiction', pages: 0, page: 0, status: 'want', cover: '', finishedOn: '', rating: 0, notes: '', ...preset, ...rec };
+  const is = (...t: string[]) => (v: Values) => t.includes(v.status);
+  openForm({
+    title: rec ? 'Edit book' : 'Add a book', submit: rec ? 'Save changes' : 'Add book', values: { ...base, pages: base.pages || '', page: base.page || '', rating: String(base.rating) }, onDelete: remover('books', rec, base.title),
+    fields: [
+      { name: 'title', label: 'Title', type: 'text', required: true },
+      { name: 'author', label: 'Author', type: 'text', required: true, half: true },
+      { name: 'genre', label: 'Genre', type: 'select', options: o([...new Set([...GENRES, base.genre])]), half: true },
+      { name: 'cover', label: 'Book cover', type: 'image', help: 'Without a picture, LifeOS draws a cover with the title.' },
+      { name: 'pages', label: 'Total pages', type: 'number', required: true, min: 1, max: 50000, step: 1, half: true },
+      { name: 'status', label: 'Shelf', type: 'select', options: BOOK_STATUSES, half: true },
+      { name: 'page', label: 'Page you are on', type: 'number', min: 0, step: 1, half: true, show: is('reading', 'hold', 'dnf') },
+      { name: 'finishedOn', label: 'Finished on', type: 'date', half: true, show: is('finished') },
+      { name: 'rating', label: 'Your rating', type: 'select', half: true, show: is('finished', 'dnf'), options: [{ value: '0', label: 'Not rated' }, ...[5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: n === 1 ? '1 star' : `${n} stars` }))] },
+      { name: 'notes', label: 'Notes', type: 'textarea' },
+    ],
+    onSubmit: (v) => {
+      const pages = Math.round(v.pages), page = Math.round(v.page), open = is('reading', 'hold', 'dnf')(v);
+      if (open && page >= pages) return page > pages ? `This book has ${pages} pages.` : 'That is the last page. Choose the Finished shelf instead.';
+      const b = { ...base, ...v, pages, page: open ? page : v.status === 'finished' ? pages : 0, rating: +v.rating, finishedOn: v.status === 'finished' ? v.finishedOn : '' } as Book;
+      put('books', b.status === 'finished' && base.status !== 'finished' && !v.finishedOn ? moveBook({ ...b, status: base.status }, 'finished') : b, rec ? 'Book saved' : 'Book added');
+    },
+  });
+};
+
 /* ---- monthly bills ---- */
 export const editBill = ({ rec, preset }: Opts<Bill> = {}) => {
   const now = monthKey(today());

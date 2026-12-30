@@ -1,5 +1,5 @@
 import {
-  BookOpen, Briefcase, CalendarDays, CheckCircle2, CreditCard, Gauge, HeartPulse, LayoutDashboard, Bell, MessageSquareText,
+  BookOpen, Briefcase, LibraryBig, CalendarDays, CheckCircle2, CreditCard, Gauge, HeartPulse, LayoutDashboard, Bell, MessageSquareText,
   Milestone, NotebookPen, ScrollText, Settings2, SlidersHorizontal, Target, UserRound, Users, Wallet, Workflow, type LucideIcon,
 } from 'lucide-react';
 import type { ModuleId } from '@/types';
@@ -29,6 +29,8 @@ export const NAV: NavGroup[] = [
     { id: 'finance', label: 'Finance', icon: Wallet, module: 'finance' },
   ] },
   { label: 'Mind', items: [
+    // Part of the vault's access, so everyone who has the vault has the Library.
+    { id: 'library', label: 'Library', icon: LibraryBig, module: 'vault' },
     { id: 'vault', label: 'Knowledge vault', icon: BookOpen, module: 'vault' },
     { id: 'coach', label: 'Life coach', icon: MessageSquareText, module: 'coach' },
   ] },

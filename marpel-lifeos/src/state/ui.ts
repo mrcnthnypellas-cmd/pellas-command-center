@@ -4,7 +4,7 @@ import { uid } from '@/lib/util';
 
 export type FieldType =
   | 'text' | 'email' | 'password' | 'textarea' | 'select' | 'date' | 'time' | 'month' | 'number' | 'money'
-  | 'toggle' | 'range' | 'tags' | 'checklist' | 'days' | 'multi' | 'note';
+  | 'toggle' | 'range' | 'tags' | 'checklist' | 'days' | 'multi' | 'note' | 'image';
 export interface Field {
   name: string;
   label: string;

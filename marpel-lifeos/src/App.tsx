@@ -20,6 +20,7 @@ import { Vision } from '@/modules/Vision';
 import { BusinessHome, BusinessProfile } from '@/modules/Business';
 import { ProjectDetail, Projects } from '@/modules/Projects';
 import { Finance } from '@/modules/Finance';
+import { Library } from '@/modules/Library';
 import { Vault } from '@/modules/Vault';
 import { Coach } from '@/modules/Coach';
 import { Notifications, Preferences, Profile, Subscription } from '@/modules/Account';
@@ -41,6 +42,7 @@ const ROUTES: Record<string, Route> = {
   project: { module: 'projects', view: (id) => <ProjectDetail id={id} /> },
   finance: { module: 'finance', view: (id) => <Finance section={id} /> },
   vault: { module: 'vault', view: () => <Vault /> },
+  library: { module: 'vault', view: (id) => <Library id={id} /> },
   coach: { module: 'coach', view: () => <Coach /> },
   notifications: { view: () => <Notifications /> },
   profile: { view: () => <Profile /> },
