@@ -13,3 +13,9 @@ img.wish-pic { display: block; }
 .wish-bits svg { position: absolute; top: -24px; opacity: 0; animation: wish-fall 3s ease-in forwards; }
 @keyframes wish-fall { 10% { opacity: .9; } 70% { opacity: .7; } to { opacity: 0; transform: translateY(440px) rotate(var(--r)); } }
 @media (prefers-reduced-motion: reduce) { .wish-bits { display: none; } }
+.wish-motto { display: flex; align-items: center; justify-content: center; gap: 16px; text-align: center; text-wrap: balance; font-size: 19px; line-height: 1.35; color: var(--color-champagne); padding: 2px 0; }
+.wish-motto::before, .wish-motto::after { content: ''; flex: 0 1 72px; min-width: 16px; height: 1px; background: #d9bd94; }
+@media (max-width: 639px) {
+  .wishlist [role='tablist'] { width: 100%; gap: 2px; }
+  .wishlist [role='tab'] { flex: 1 1 auto; justify-content: center; padding-inline: 4px; font-size: 13.5px; white-space: nowrap; }
+}

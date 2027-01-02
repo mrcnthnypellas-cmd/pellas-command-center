@@ -181,6 +181,8 @@ export const Wishlist = () => {
 
         <dl aria-label="Summary" className={cx('panel grid grid-cols-2 gap-x-5 gap-y-5 p-5 sm:p-6', tab === 'purchased' ? 'sm:grid-cols-3' : 'sm:grid-cols-3 lg:grid-cols-5')}>{figures.map(([k, v], i) => <div key={k} className={cx('flex flex-col-reverse justify-end', i === 0 && 'max-sm:col-span-2')}><dt className="text-sm text-soft">{k}</dt><dd className={cx('font-book leading-tight break-words', String(v).length > 11 ? 'text-[21px]' : 'text-[30px]')}>{v}</dd></div>)}</dl>
 
+        <p className="wish-motto font-book">Dream it. Plan for it. Work for it. Eventually, own it. ♡</p>
+
         <div className="flex flex-wrap items-center justify-between gap-2"><Tabs label="Wishlist view" value={tab} onChange={show} options={[{ value: 'all', label: 'All Items' }, { value: 'favourites', label: 'Favourites ♡' }, { value: 'saving', label: 'Saving For' }, { value: 'purchased', label: 'Purchased' }]} /><Button icon={Tags} onClick={() => setCats(true)}>Categories</Button></div>
         {all.length > 0 && <div className="flex flex-wrap gap-2 max-sm:[&>select]:flex-1 max-sm:[&>select]:basis-[45%]">
           <SearchBox value={q} onChange={setQ} placeholder="Search items" />
