@@ -6,11 +6,12 @@ import { buy, categoriesOf, categoryOf, pictureOf, savings, sortWishes, unbuy, w
 import { fmtDate, stampDay, today } from '@/lib/dates';
 import { labelOf } from '@/data/options';
 import { cx, money, plural } from '@/lib/util';
-import { store, useWs } from '@/state/store';
+import { store, useMe, useWs } from '@/state/store';
+import { canUseModule } from '@/services/access';
 import { askConfirm, toast } from '@/state/ui';
 import { Dialog } from '@/components/Overlays';
 import { AddButton, Bar, Button, EditDelete, IconButton, QuickAdd, SearchBox, Select, Tabs, Tag } from '@/components/ui';
-import { addWishCategory, chooseDreams, editSavings, editWish, editWishCategory, removeRecord } from './editors';
+import { addWishCategory, chooseDreams, editSavings, editWish, editWishCategory, removeWish, saveWish } from './editors';
 
 const save = (w: Wish) => store().upsert('wishes', w);
 const ART: Record<string, [LucideIcon, string]> = {
@@ -37,7 +38,7 @@ const Saved = ({ w }: { w: Wish }) => {
 const HeartButton = ({ w }: { w: Wish }) => (
   <button type="button" aria-pressed={w.favorite} aria-label={`Favourite ${w.name}`} title="Favourite" onClick={() => save({ ...w, favorite: !w.favorite })} className="wish-heart"><Heart size={19} strokeWidth={1.6} fill={w.favorite ? 'currentColor' : 'none'} /></button>
 );
-const undoBuy = (w: Wish) => { save(unbuy(w)); toast(`${w.name} is back on your wishlist`, () => save(w)); };
+const undoBuy = (w: Wish) => { saveWish(unbuy(w)); toast(`${w.name} is back on your wishlist`, () => saveWish(w)); };
 const setDream = (w: Wish) => { save({ ...w, dream: !w.dream }); toast(w.dream ? 'Removed from Dream Purchases' : 'Added to Dream Purchases'); };
 
 const Notes = ({ text }: { text: string }) => {
@@ -72,7 +73,7 @@ const Card = ({ w, category, onBuy }: { w: Wish; category: string; onBuy: () => 
             {link && <a href={link} target="_blank" rel="noopener noreferrer" aria-label={`Open the shop page of ${w.name}`} title="Open shop page" className="icon-btn"><ExternalLink size={16} /></a>}
             {!bought && <IconButton icon={Sparkles} size={16} aria-pressed={w.dream} label={w.dream ? `Remove ${w.name} from Dream Purchases` : `Add ${w.name} to Dream Purchases`} onClick={() => setDream(w)} className={w.dream ? 'bg-chip text-champagne!' : ''} />}
             <IconButton icon={Pencil} size={16} label={`Edit ${w.name}`} onClick={() => editWish({ rec: w })} />
-            <IconButton icon={Trash2} size={16} label={`Delete ${w.name}`} onClick={() => removeRecord('wishes', w.id, w.name)} />
+            <IconButton icon={Trash2} size={16} label={`Delete ${w.name}`} onClick={() => removeWish(w)} />
           </span>
         </div>
       </div>
@@ -88,12 +89,13 @@ const Sparkle = () => {
 };
 const BuyDialog = ({ w, close, see }: { w: Wish; close: () => void; see: () => void }) => {
   const [paid, setPaid] = useState(w.price ? String(w.price) : ''), [on, setOn] = useState(today()), [done, setDone] = useState(false), [err, setErr] = useState('');
+  const me = useMe()!, cur = useWs().currency;
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const n = Number(paid);
     if (paid.trim() === '' || !Number.isFinite(n) || n < 0) return setErr('Enter the price you paid. Use 0 if it was a gift.');
     if (!on) return setErr('Choose the purchase date.');
-    save(buy(w, Math.round(n * 100) / 100, on));
+    saveWish(buy(w, Math.round(n * 100) / 100, on));
     setDone(true);
   };
   return (
@@ -105,7 +107,7 @@ const BuyDialog = ({ w, close, see }: { w: Wish; close: () => void; see: () => v
         {done ? (<div role="status">
           <h2 className="font-book mx-auto mt-3 max-w-[16em] text-[25px] leading-[1.22]">One less thing on the wishlist, one more little dream fulfilled. ♡</h2>
           <div className="mt-6 flex flex-wrap justify-center gap-2"><Button kind="gold" autoFocus onClick={see}>See my purchases</Button><Button onClick={close}>Close</Button></div>
-          <Button kind="text" className="mt-2" onClick={() => { save(w); toast(`${w.name} is back on your wishlist`); close(); }}>Undo purchase</Button>
+          <Button kind="text" className="mt-2" onClick={() => { saveWish(w); toast(`${w.name} is back on your wishlist`); close(); }}>Undo purchase</Button>
         </div>) : (<>
           <h2 className="font-book mt-3 text-[27px] leading-tight">Yay! A little dream came true! ♡</h2>
           <form noValidate onSubmit={submit} className="mt-5 text-left">
@@ -113,6 +115,7 @@ const BuyDialog = ({ w, close, see }: { w: Wish; close: () => void; see: () => v
               <div><label htmlFor="paid" className="mb-1.5 block text-sm text-soft">Actual price ({w.currency})</label><input id="paid" type="number" inputMode="decimal" min={0} step="any" className="field" value={paid} onChange={(e) => { setPaid(e.target.value); setErr(''); }} /></div>
               <div><label htmlFor="paid-on" className="mb-1.5 block text-sm text-soft">Purchase date</label><input id="paid-on" type="date" className="field" value={on} onChange={(e) => { setOn(e.target.value); setErr(''); }} /></div>
             </div>
+            {canUseModule(me, 'finance') && <p className="mt-3 text-sm text-soft">{w.currency === cur ? 'This is also recorded as a Shopping expense in Finance.' : `Finance uses ${cur}, so this ${w.currency} purchase is not recorded there. You can add it yourself in ${cur}.`}</p>}
             {err && <p role="alert" className="mt-2 text-sm text-bad">{err}</p>}
             <div className="mt-6 flex justify-end gap-2"><Button onClick={close}>Not yet</Button><button type="submit" className="btn btn-gold">Move to Purchased</button></div>
           </form>

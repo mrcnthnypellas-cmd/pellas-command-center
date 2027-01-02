@@ -11,7 +11,7 @@ import { buy, categoriesOf, categoryOf, pictureOf, savings, unbuy, webLink, WISH
 import { addDays, fmtDate, fmtDay, fmtMonth, monthKey, shiftMonth, today } from '@/lib/dates';
 import { checklistProgress, withProgress } from '@/lib/metrics';
 import { setStage } from '@/lib/tasks';
-import { billMonth, keepPast, outstanding, savedFor, withOrder, type BillMonth } from '@/lib/finance';
+import { billMonth, keepPast, outstanding, savedFor, withOrder, withWish, type BillMonth } from '@/lib/finance';
 import { CURRENCIES, money, uid } from '@/lib/util';
 import { store } from '@/state/store';
 import { askConfirm, openForm, toast, useUi, type Field, type Values } from '@/state/ui';
@@ -227,6 +227,8 @@ export const editTx = ({ rec, preset }: Opts<Transaction> = {}) => {
   const w = ws();
   const order = rec?.orderId && w.orders.find((x) => x.id === rec.orderId);
   if (order) return editOrder({ rec: order });
+  const bought = rec?.wishId && w.wishes.find((x) => x.id === rec.wishId);
+  if (bought) return editWish({ rec: bought });
   const base: Transaction = { id: uid(), type: 'expense', amount: 0, category: 'Food', description: '', date: today(), obligationId: '', savingsGoalId: '', ...preset, ...rec };
   base.obligationId = known(base.obligationId, w.obligations); base.savingsGoalId = known(base.savingsGoalId, w.savingsGoals);
   const is = (...t: string[]) => (v: Values) => t.includes(v.type);
@@ -327,6 +329,15 @@ export const editBook = ({ rec, preset }: Opts<Book> = {}) => {
 };
 
 /* ---- wishlist ---- */
+/** Saves a wish together with the expense its purchase owns. */
+export const saveWish = (x: Wish) => store().patch((w) => withWish(w, x, x.id));
+export const removeWish = async (x: Wish) => {
+  const paid = ws().transactions.some((t) => t.wishId === x.id);
+  if (!(await askConfirm(`Delete “${x.name}”?`, `${paid ? 'Its expense in Finance is removed too. ' : ''}You can undo this for a few seconds afterwards.`))) return;
+  store().patch((w) => withWish(w, null, x.id));
+  useUi.setState({ form: null });
+  toast(`Deleted “${x.name}”`, () => saveWish(x));
+};
 const sameName = (name: string, except = '') => categoriesOf(ws().wishCategories).some((c) => c.value !== except && c.label.toLowerCase() === name.trim().toLowerCase());
 export const addWishCategory = (name: string): WishCategory | null => {
   if (sameName(name)) return null;
@@ -343,7 +354,7 @@ export const editWish = ({ rec, preset }: Opts<Wish> = {}) => {
   const w = ws(), NEW = '+', is = (...t: string[]) => (v: Values) => t.includes(v.status);
   const base: Wish = { id: uid(), name: '', category: w.wishes[0] ? categoryOf(w.wishes[0], w.wishCategories) : 'Beauty & Skincare', price: 0, currency: w.currency, store: '', url: '', priority: 'medium', status: 'wanted', targetDate: '', notes: '', image: '', favorite: false, dream: false, saved: 0, actual: 0, purchasedOn: '', before: 'wanted', createdAt: new Date().toISOString(), ...preset, ...rec };
   openForm({
-    title: rec ? 'Edit wishlist item' : 'Add to Wishlist', submit: rec ? 'Save changes' : 'Add to Wishlist', onDelete: remover('wishes', rec, base.name),
+    title: rec ? 'Edit wishlist item' : 'Add to Wishlist', submit: rec ? 'Save changes' : 'Add to Wishlist', onDelete: rec && (() => removeWish(rec)),
     values: { ...base, category: categoryOf(base, w.wishCategories), price: base.price || '', saved: base.saved || '', actual: base.status === 'purchased' ? base.actual : '', other: '' },
     fields: [
       { name: 'name', label: 'Item name', type: 'text', required: true, placeholder: 'What are you dreaming of?' },
@@ -376,7 +387,8 @@ export const editWish = ({ rec, preset }: Opts<Wish> = {}) => {
       }
       const x = { ...base, ...v, category, url, image, status: base.status, actual: base.actual, purchasedOn: base.purchasedOn } as Wish;
       const next = v.status === 'purchased' ? buy(x, blank ? x.price : v.actual, v.purchasedOn || today()) : { ...(base.status === 'purchased' ? unbuy(x) : x), status: v.status };
-      put('wishes', next as Wish, rec ? 'Changes saved' : 'Added to your wishlist');
+      saveWish(next as Wish);
+      toast(rec ? 'Changes saved' : 'Added to your wishlist');
     },
   });
 };

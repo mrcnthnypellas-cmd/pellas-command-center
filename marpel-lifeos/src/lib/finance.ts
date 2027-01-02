@@ -1,4 +1,4 @@
-import type { Bill, Obligation, Order, SavingsGoal, Transaction, TxType, Workspace } from '@/types';
+import type { Bill, Obligation, Order, SavingsGoal, Transaction, TxType, Wish, Workspace } from '@/types';
 import { addDays, monthEnd, monthKey, shiftMonth, today } from './dates';
 import { sum } from './util';
 
@@ -81,12 +81,23 @@ export const keepPast = (b: Bill, now = monthKey(today())): Bill['months'] => {
 /* ---- online orders: a paid order owns one expense; an order to pay or refunded owns none ---- */
 export const orderMonth = (o: Order) => monthKey(o.status === 'paid' ? o.paidOn : o.date);
 export const orderTotal = (rows: Order[], status: Order['status']) => sum(rows.filter((o) => o.status === status), (o) => o.amount);
+const place = <T extends { id: string }>(xs: T[], key: string, rec: T | null) =>
+  !rec ? xs.filter((x) => x.id !== key) : xs.some((x) => x.id === key) ? xs.map((x) => (x.id === key ? rec : x)) : [rec, ...xs];
 const orderTx = (id: string) => `order-${id}`;
 export const withOrder = (ws: Workspace, o: Order | null, id: string): Pick<Workspace, 'orders' | 'transactions'> => {
   const tx: Transaction | null = o?.status === 'paid'
     ? { id: orderTx(id), type: 'expense', amount: o.amount, category: 'Shopping', description: `${o.item}, ${o.app}`, date: o.paidOn, obligationId: '', savingsGoalId: '', orderId: id }
     : null;
-  const place = <T extends { id: string }>(xs: T[], key: string, rec: T | null) =>
-    !rec ? xs.filter((x) => x.id !== key) : xs.some((x) => x.id === key) ? xs.map((x) => (x.id === key ? rec : x)) : [rec, ...xs];
   return { orders: place(ws.orders, id, o), transactions: place(ws.transactions, orderTx(id), tx) };
+};
+
+/* ---- wishlist purchases: one expense each, when Finance uses the same currency. There are no exchange rates. ---- */
+const wishTx = (id: string) => `wish-${id}`;
+export const countsInFinance = (w: Wish, currency: string) => w.status === 'purchased' && w.actual > 0 && w.currency === currency;
+export const withWish = (ws: Workspace, w: Wish | null, id: string): Pick<Workspace, 'wishes' | 'transactions'> => {
+  const key = wishTx(id), had = ws.transactions.some((t) => t.id === key);
+  const tx: Transaction | null = w && countsInFinance(w, ws.currency)
+    ? { id: key, type: 'expense', amount: w.actual, category: 'Shopping', description: w.store ? `${w.name}, ${w.store}` : w.name, date: w.purchasedOn, obligationId: '', savingsGoalId: '', wishId: id }
+    : null;
+  return { wishes: place(ws.wishes, id, w), transactions: tx || had ? place(ws.transactions, key, tx) : ws.transactions };
 };

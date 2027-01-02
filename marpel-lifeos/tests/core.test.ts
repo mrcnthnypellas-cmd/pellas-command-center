@@ -2,7 +2,7 @@ import { loginEmail, loginName, usernameProblem } from '@/services/auth';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addDays, addMonths, startOfWeek, today } from '@/lib/dates';
 import { projectsOnto, setStage } from '@/lib/tasks';
-import { billMonth, billsDue, keepPast, netWorth, orderMonth, outstanding, savedFor, summary, withOrder } from '@/lib/finance';
+import { billMonth, billsDue, keepPast, netWorth, orderMonth, outstanding, savedFor, summary, withOrder, withWish } from '@/lib/finance';
 import { sleepHours, streak, withProgress } from '@/lib/metrics';
 import { buildNotices } from '@/lib/notifications';
 import { buildSample, emptyWorkspace } from '@/data/seed';
@@ -279,6 +279,23 @@ describe('wishlist', () => {
     expect(b).toEqual({ ...w, status: 'purchased', before: 'saving', actual: 23000, purchasedOn: '2027-01-05' });
     expect(buy(b, 1).before).toBe('saving');
     expect(unbuy(b)).toEqual({ ...w, before: 'saving' });
+  });
+  it('owns one expense in Finance, which follows the purchase', () => {
+    let ws = { ...emptyWorkspace('x'), wishes: [w] };
+    const put = (x: Wish | null) => { ws = { ...ws, ...withWish(ws, x, 'w') }; };
+    const b = buy(w, 23000, '2027-01-05');
+    put(b); put(b);
+    expect(ws.transactions).toEqual([{ id: 'wish-w', type: 'expense', amount: 23000, category: 'Shopping', description: 'Airwrap, Dyson', date: '2027-01-05', obligationId: '', savingsGoalId: '', wishId: 'w' }]);
+    put({ ...b, actual: 100 });
+    expect(ws.transactions.map((t) => t.amount)).toEqual([100]);
+    put(unbuy(b));
+    expect(ws.transactions).toEqual([]);
+    put({ ...b, currency: 'USD' });
+    expect(ws.transactions).toEqual([]);
+    put({ ...b, actual: 0 });
+    expect(ws.transactions).toEqual([]);
+    put(b); put(null);
+    expect(ws).toMatchObject({ wishes: [], transactions: [] });
   });
   it('totals by currency and never mixes them', () => {
     const xs = [w, { ...w, id: '2', currency: 'USD', price: 40, status: 'wanted' as const }, buy({ ...w, id: '3', price: 100 }, 80.5)];

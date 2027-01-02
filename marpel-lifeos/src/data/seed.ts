@@ -6,7 +6,7 @@ import { DEFAULT_THEME } from '@/data/themes';
 import { addDays, monthEnd, monthKey, monthStart, shiftMonth, startOfWeek, today, weekday } from '@/lib/dates';
 import { sampleBooks } from '@/lib/books';
 import { sampleWishes } from '@/lib/wishes';
-import { withOrder } from '@/lib/finance';
+import { withOrder, withWish } from '@/lib/finance';
 
 export const DEFAULT_WIDGETS: WidgetPlacement[] = [
   { id: 'figures', span: 3 },
@@ -149,7 +149,9 @@ export const buildSample = (ownerId: string, persona: Persona): Workspace => {
     const o: Order = { id: `or-${i + 1}`, date: d(at), app, item, category, amount, status, paidOn: status === 'paid' ? d(at) : '', notes: '' };
     shopping = withOrder({ ...emptyWorkspace(ownerId), ...shopping }, o, o.id);
   });
-  const { orders, transactions } = shopping;
+  let wishing: Pick<Workspace, 'wishes' | 'transactions'> = { wishes: [], transactions: shopping.transactions };
+  for (const w of sampleWishes(d).reverse()) wishing = withWish({ ...emptyWorkspace(ownerId), ...wishing }, w, w.id);
+  const { orders } = shopping, { transactions, wishes } = wishing;
   transactions.sort((a, b) => b.date.localeCompare(a.date));
 
   /* ---- wellness ---- */
@@ -168,7 +170,7 @@ export const buildSample = (ownerId: string, persona: Persona): Workspace => {
   }
 
   const base = emptyWorkspace(ownerId);
-  const common = { transactions, bills, orders, books: sampleBooks(d), wishes: sampleWishes(d), exercises: exercises.reverse(), sleep: sleep.reverse(), dayActivities: dayActivities.reverse(), water };
+  const common = { transactions, bills, orders, books: sampleBooks(d), wishes, exercises: exercises.reverse(), sleep: sleep.reverse(), dayActivities: dayActivities.reverse(), water };
   const lastWeek = addDays(startOfWeek(T), -7), prevWeek = addDays(startOfWeek(T), -14);
   const lastMonth = shiftMonth(monthKey(T), -1);
 

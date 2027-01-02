@@ -176,6 +176,8 @@ export interface Transaction {
   billMonth?: string;
   /** Online order this expense belongs to. The order is what gets edited; this record follows it. */
   orderId?: string;
+  /** Wishlist purchase this expense belongs to. It follows the wish in the same way. */
+  wishId?: string;
 }
 export interface Bill {
   id: string;
