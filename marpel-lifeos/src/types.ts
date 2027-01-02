@@ -209,6 +209,35 @@ export interface Book {
   rating: number;
   notes: string;
 }
+export type WishStatus = 'wanted' | 'saving' | 'purchased';
+export type WishPriority = Exclude<Priority, 'critical'>;
+export interface Wish {
+  id: string;
+  name: string;
+  /** A standard category's name, or the id of a custom one. */
+  category: string;
+  /** Estimated price, or 0 when not known yet. */
+  price: number;
+  currency: string;
+  store: string;
+  url: string;
+  priority: WishPriority;
+  status: WishStatus;
+  targetDate: string;
+  notes: string;
+  /** A small JPEG as a data address, an https address, or empty. */
+  image: string;
+  favorite: boolean;
+  /** Also shown in Dream Purchases. */
+  dream: boolean;
+  saved: number;
+  actual: number;
+  purchasedOn: string;
+  /** Status to return to when a purchase is undone. */
+  before: Exclude<WishStatus, 'purchased'>;
+  createdAt: string;
+}
+export interface WishCategory { id: string; name: string }
 export type OrderStatus = 'to-pay' | 'paid' | 'refunded';
 export interface Order {
   id: string;
@@ -307,6 +336,8 @@ export interface Workspace {
   bills: Bill[];
   orders: Order[];
   books: Book[];
+  wishes: Wish[];
+  wishCategories: WishCategory[];
   openingCash: number;
   notes: Note[];
   exercises: Exercise[];

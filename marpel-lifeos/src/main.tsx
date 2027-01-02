@@ -3,6 +3,7 @@ import '@fontsource-variable/hanken-grotesk';
 import '@fontsource/gloock';
 import './styles.css';
 import './library.css';
+import './wishlist.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { Crash } from './components/Crash';

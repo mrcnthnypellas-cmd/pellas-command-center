@@ -62,6 +62,7 @@ const QUICK: { label: string; module: ModuleId; run: () => void }[] = [
   { label: 'Transaction', module: 'finance', run: () => ed.editTx() },
   { label: 'Online order', module: 'finance', run: () => ed.editOrder() },
   { label: 'Book', module: 'vault', run: () => ed.editBook() },
+  { label: 'Wishlist item', module: 'vault', run: () => ed.editWish() },
   { label: 'Note', module: 'vault', run: () => ed.editNote() },
   { label: 'Project', module: 'projects', run: () => ed.editProject() },
   { label: 'Business', module: 'business', run: () => ed.editBusiness() },
@@ -114,6 +115,7 @@ const Palette = () => {
     if (can('vault')) ws.notes.filter((n) => has(n.title, n.body, ...n.tags)).slice(0, 5).forEach((n) => out.push({ kind: 'Note', title: n.title, detail: n.category, run: () => ed.editNote({ rec: n }) }));
     if (can('finance')) ws.transactions.filter((t) => has(t.description, t.category)).slice(0, 4).forEach((t) => out.push({ kind: 'Money', title: t.description || t.category, detail: `${money(t.amount, ws.currency)}, ${relDay(t.date)}`, run: () => ed.editTx({ rec: t }) }));
     if (can('vault')) ws.books.filter((b) => has(b.title, b.author)).slice(0, 5).forEach((b) => out.push({ kind: 'Book', title: b.title, detail: b.author, run: () => go('library--' + b.id) }));
+    if (can('vault')) ws.wishes.filter((x) => has(x.name, x.store)).slice(0, 5).forEach((x) => out.push({ kind: 'Wish', title: x.name, detail: x.price ? money(x.price, x.currency) : '', run: () => ed.editWish({ rec: x }) }));
     if (can('finance')) ws.bills.filter((b) => has(b.name)).slice(0, 4).forEach((b) => out.push({ kind: 'Bill', title: b.name, run: () => go('finance--bills') }));
     if (can('finance')) ws.orders.filter((x) => x.status !== 'paid' && has(x.item, x.app)).slice(0, 4).forEach((x) => out.push({ kind: 'Order', title: x.item, detail: `${money(x.amount, ws.currency)}, ${x.app}`, run: () => ed.editOrder({ rec: x }) }));
     return out;

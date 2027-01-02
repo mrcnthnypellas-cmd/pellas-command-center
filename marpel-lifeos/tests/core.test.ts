@@ -11,7 +11,8 @@ import { openWorkspace, useStore } from '@/state/store';
 import { libraryStats, moveBook, progress, setPage } from '@/lib/books';
 import { readBackup } from '@/services/backup';
 import { canUseModule } from '@/services/access';
-import type { Bill, Book, Order, Task, Transaction } from '@/types';
+import { buy, categoryOf, pictureOf, savings, sortWishes, unbuy, webLink, wishStats } from '@/lib/wishes';
+import type { Bill, Book, Order, Task, Transaction, Wish } from '@/types';
 
 const s = () => useStore.getState();
 const register = (d: Parameters<ReturnType<typeof s>['register']>[0]) => s().register(d) as { error?: string; pending?: boolean };
@@ -262,5 +263,45 @@ describe('library', () => {
   it('adds up the statistics', () => {
     expect(libraryStats([b, { ...b, id: '2', status: 'finished', page: 300 }, { ...b, id: '3', status: 'want', page: 0 }])).toEqual({ total: 3, reading: 1, finished: 1, want: 1, read: 400, all: 900, overall: 44 });
     expect(libraryStats([]).overall).toBe(0);
+  });
+});
+
+describe('wishlist', () => {
+  const w: Wish = { id: 'w', name: 'Airwrap', category: 'Beauty & Skincare', price: 25000, currency: 'PHP', store: 'Dyson', url: '', priority: 'high', status: 'saving', targetDate: '2027-03-01', notes: 'n', image: 'x', favorite: true, dream: true, saved: 10000, actual: 0, purchasedOn: '', before: 'wanted', createdAt: '2027-01-02T00:00:00.000Z' };
+  it('tracks savings', () => {
+    expect(savings(w)).toEqual({ left: 15000, pct: 40 });
+    expect(savings({ ...w, saved: 24999 })).toEqual({ left: 1, pct: 99 });
+    expect(savings({ ...w, saved: 30000 })).toEqual({ left: 0, pct: 100 });
+    expect(savings({ ...w, price: 0 }).pct).toBe(0);
+  });
+  it('keeps every detail through a purchase and its undo', () => {
+    const b = buy(w, 23000, '2027-01-05');
+    expect(b).toEqual({ ...w, status: 'purchased', before: 'saving', actual: 23000, purchasedOn: '2027-01-05' });
+    expect(buy(b, 1).before).toBe('saving');
+    expect(unbuy(b)).toEqual({ ...w, before: 'saving' });
+  });
+  it('totals by currency and never mixes them', () => {
+    const xs = [w, { ...w, id: '2', currency: 'USD', price: 40, status: 'wanted' as const }, buy({ ...w, id: '3', price: 100 }, 80.5)];
+    expect(wishStats(xs, 'PHP')).toEqual({ active: 2, value: '₱25,000 + $40', saving: 1, bought: 1, spent: '₱80.5', boughtValue: '₱100' });
+    expect(wishStats([], 'PHP').value).toBe('₱0');
+    const ids = (by: Parameters<typeof sortWishes>[1]) => sortWishes([{ ...w, id: 'none', price: 0, targetDate: '', priority: 'low' }, xs[1], { ...w, id: 'c', price: 5, targetDate: '2027-02-01', createdAt: '2026-01-01' }, w], by, 'PHP').map((x) => x.id);
+    expect(ids('low')).toEqual(['c', 'w', '2', 'none']);
+    expect(ids('high')).toEqual(['w', 'c', '2', 'none']);
+    expect(ids('target')[0]).toBe('c');
+    expect(ids('target')[3]).toBe('none');
+    expect(ids('priority')[3]).toBe('none');
+    expect(ids('oldest')[0]).toBe('c');
+  });
+  it('reads a deleted custom category as Other', () => {
+    expect(categoryOf({ ...w, category: 'x1' }, [{ id: 'x1', name: 'Pets' }])).toBe('x1');
+    expect(categoryOf({ ...w, category: 'x1' }, [])).toBe('Other');
+  });
+  it('accepts only real web addresses', () => {
+    expect(webLink('Look at this! https://shopee.ph/a?b=1 now')).toBe('https://shopee.ph/a?b=1');
+    expect(webLink('shopee.ph/item')).toBe('https://shopee.ph/item');
+    for (const x of ['javascript:alert(1)', 'data:text/html,x', 'hello', '', 'a@b.co']) expect(webLink(x)).toBe('');
+    expect(pictureOf('http://a.co/x.jpg')).toBe('https://a.co/x.jpg');
+    expect(pictureOf('data:image/jpeg;base64,AAAA')).toBe('data:image/jpeg;base64,AAAA');
+    expect(pictureOf('data:image/svg+xml;base64,AAAA')).toBe('');
   });
 });

@@ -38,25 +38,28 @@ export const seedOf = (b: { title: string; author: string }) => {
   return h;
 };
 
-const W = 320, H = 480, MAX = 60_000;
-/** Shrinks a photo to cover size on the device, so the library stays quick to open and the original is never sent. */
-export const readCover = async (file: File): Promise<string> => {
+/** Redraws a photo smaller on the device, so pages stay quick to open and the original is never sent. */
+const shrink = async (file: File, size: (w: number, h: number) => [number, number], max: number): Promise<string> => {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const c = document.createElement('canvas'), k = Math.max(W / img.naturalWidth, H / img.naturalHeight), g = c.getContext('2d')!;
-    c.width = W; c.height = H;
+    const iw = img.naturalWidth, ih = img.naturalHeight, [w, h] = size(iw, ih);
+    const c = document.createElement('canvas'), k = Math.max(w / iw, h / ih), g = c.getContext('2d')!;
+    c.width = w; c.height = h;
     g.fillStyle = '#fff';
-    g.fillRect(0, 0, W, H);
+    g.fillRect(0, 0, w, h);
     g.imageSmoothingQuality = 'high';
-    g.drawImage(img, (W - img.naturalWidth * k) / 2, (H - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k);
+    g.drawImage(img, (w - iw * k) / 2, (h - ih * k) / 2, iw * k, ih * k);
     let out = '';
-    for (const q of [0.82, 0.7, 0.55, 0.4]) { out = c.toDataURL('image/jpeg', q); if (out.length <= MAX) break; }
+    for (const q of [0.82, 0.7, 0.55, 0.4]) { out = c.toDataURL('image/jpeg', q); if (out.length <= max) break; }
     return out;
   } finally { URL.revokeObjectURL(url); }
 };
+export const readCover = (file: File) => shrink(file, () => [320, 480], 60_000);
+/** Keeps the whole picture, at most 600 pixels on its longer side. */
+export const readPicture = (file: File) => shrink(file, (w, h) => { const k = Math.min(1, 600 / Math.max(w, h)); return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))]; }, 90_000);
 
 const sample = (n: number, title: string, author: string, genre: string, pages: number, status: BookStatus, page = 0, finishedOn = '', rating = 0): Book =>
   ({ id: `sample-book-${n}`, title, author, genre, pages, page: status === 'finished' ? pages : page, status, cover: '', finishedOn, rating, notes: '' });

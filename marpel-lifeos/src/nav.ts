@@ -1,5 +1,5 @@
 import {
-  BookOpen, Briefcase, LibraryBig, CalendarDays, CheckCircle2, CreditCard, Gauge, HeartPulse, LayoutDashboard, Bell, MessageSquareText,
+  BookOpen, Briefcase, Heart, LibraryBig, CalendarDays, CheckCircle2, CreditCard, Gauge, HeartPulse, LayoutDashboard, Bell, MessageSquareText,
   Milestone, NotebookPen, ScrollText, Settings2, SlidersHorizontal, Target, UserRound, Users, Wallet, Workflow, type LucideIcon,
 } from 'lucide-react';
 import type { ModuleId } from '@/types';
@@ -22,6 +22,8 @@ export const NAV: NavGroup[] = [
     { id: 'health', label: 'Health', icon: HeartPulse, module: 'health' },
     { id: 'reviews', label: 'Reviews', icon: NotebookPen, module: 'reviews' },
     { id: 'vision', label: 'Future vision', icon: Milestone, module: 'vision' },
+    // Part of the vault's access, like the Library.
+    { id: 'wishlist', label: 'Wishlist', icon: Heart, module: 'vault' },
   ] },
   { label: 'Business', items: [
     { id: 'business', label: 'Command center', icon: Briefcase, module: 'business' },

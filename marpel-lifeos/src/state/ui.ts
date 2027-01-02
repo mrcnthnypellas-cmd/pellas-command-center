@@ -21,6 +21,8 @@ export interface Field {
   rows?: number;
   /** Checklist rows also carry a date. */
   dated?: boolean;
+  /** A picture field that keeps the whole picture and also takes a web address. */
+  link?: boolean;
   show?: (v: Values) => boolean;
 }
 // Form values are typed by each caller when it reads them back.

@@ -1,17 +1,18 @@
 /** Every create/edit form in the app. Screens call these; the shared dialog renders them. */
 import type {
-  Asset, Bill, Book, Budget, Business, Collection, Goal, Habit, Note, Obligation, Order, Project, RecordOf, SavingsGoal, Stage, Task, Transaction, VisionItem, Workspace,
+  Asset, Bill, Book, Budget, Business, Collection, Goal, Habit, Note, Obligation, Order, Project, RecordOf, SavingsGoal, Stage, Task, Transaction, VisionItem, Wish, WishCategory, Workspace,
 } from '@/types';
 import {
   EXPENSE_CATEGORIES, GOAL_CATEGORIES, GOAL_STATUSES, HABIT_AREAS, INCOME_CATEGORIES, NOTE_CATEGORIES, ORDER_CATEGORIES, ORDER_STATUSES, PRIORITIES, PROJECT_CATEGORIES,
   PROJECT_STATUSES, RECURRENCES, SHOP_APPS, SHOPPING, STAGES, TX_TYPES, VISION_AREAS,
 } from '@/data/options';
 import { BOOK_STATUSES, GENRES, moveBook } from '@/lib/books';
+import { buy, categoriesOf, categoryOf, pictureOf, savings, unbuy, webLink, WISH_PRIORITIES, WISH_STATUSES } from '@/lib/wishes';
 import { addDays, fmtDate, fmtDay, fmtMonth, monthKey, shiftMonth, today } from '@/lib/dates';
 import { checklistProgress, withProgress } from '@/lib/metrics';
 import { setStage } from '@/lib/tasks';
 import { billMonth, keepPast, outstanding, savedFor, withOrder, type BillMonth } from '@/lib/finance';
-import { money, uid } from '@/lib/util';
+import { CURRENCIES, money, uid } from '@/lib/util';
 import { store } from '@/state/store';
 import { askConfirm, openForm, toast, useUi, type Field, type Values } from '@/state/ui';
 
@@ -321,6 +322,91 @@ export const editBook = ({ rec, preset }: Opts<Book> = {}) => {
       if (open && page >= pages) return page > pages ? `This book has ${pages} pages.` : 'That is the last page. Choose the Finished shelf instead.';
       const b = { ...base, ...v, pages, page: open ? page : v.status === 'finished' ? pages : 0, rating: +v.rating, finishedOn: v.status === 'finished' ? v.finishedOn : '' } as Book;
       put('books', b.status === 'finished' && base.status !== 'finished' && !v.finishedOn ? moveBook({ ...b, status: base.status }, 'finished') : b, rec ? 'Book saved' : 'Book added');
+    },
+  });
+};
+
+/* ---- wishlist ---- */
+const sameName = (name: string, except = '') => categoriesOf(ws().wishCategories).some((c) => c.value !== except && c.label.toLowerCase() === name.trim().toLowerCase());
+export const addWishCategory = (name: string): WishCategory | null => {
+  if (sameName(name)) return null;
+  const c = { id: uid(), name: name.trim() };
+  store().patch((w) => ({ wishCategories: [...w.wishCategories, c] }));
+  return c;
+};
+export const editWishCategory = (rec: WishCategory) => openForm({
+  title: 'Rename category', submit: 'Save name', values: rec,
+  fields: [{ name: 'name', label: 'Name', type: 'text', required: true }],
+  onSubmit: (v) => { if (sameName(v.name, rec.id)) return 'You already have a category with this name.'; put('wishCategories', { ...rec, name: v.name }, 'Category renamed'); },
+});
+export const editWish = ({ rec, preset }: Opts<Wish> = {}) => {
+  const w = ws(), NEW = '+', is = (...t: string[]) => (v: Values) => t.includes(v.status);
+  const base: Wish = { id: uid(), name: '', category: w.wishes[0] ? categoryOf(w.wishes[0], w.wishCategories) : 'Beauty & Skincare', price: 0, currency: w.currency, store: '', url: '', priority: 'medium', status: 'wanted', targetDate: '', notes: '', image: '', favorite: false, dream: false, saved: 0, actual: 0, purchasedOn: '', before: 'wanted', createdAt: new Date().toISOString(), ...preset, ...rec };
+  openForm({
+    title: rec ? 'Edit wishlist item' : 'Add to Wishlist', submit: rec ? 'Save changes' : 'Add to Wishlist', onDelete: remover('wishes', rec, base.name),
+    values: { ...base, category: categoryOf(base, w.wishCategories), price: base.price || '', saved: base.saved || '', actual: base.status === 'purchased' ? base.actual : '', other: '' },
+    fields: [
+      { name: 'name', label: 'Item name', type: 'text', required: true, placeholder: 'What are you dreaming of?' },
+      { name: 'image', label: 'Picture', type: 'image', link: true },
+      { name: 'category', label: 'Category', type: 'select', options: [...categoriesOf(w.wishCategories), { value: NEW, label: 'New category' }], half: true },
+      { name: 'other', label: 'Category name', type: 'text', required: true, half: true, show: (v) => v.category === NEW },
+      { name: 'store', label: 'Store or brand', type: 'text', half: true },
+      { name: 'price', label: 'Estimated price', type: 'money', half: true },
+      { name: 'currency', label: 'Currency', type: 'select', options: CURRENCIES, half: true },
+      { name: 'url', label: 'Purchase link', type: 'text', placeholder: 'Paste the link from the shop' },
+      { name: 'priority', label: 'Priority', type: 'select', options: WISH_PRIORITIES, half: true },
+      { name: 'status', label: 'Status', type: 'select', options: WISH_STATUSES, half: true },
+      { name: 'saved', label: 'Already saved', type: 'money', half: true, show: is('saving') },
+      { name: 'targetDate', label: 'Target purchase date', type: 'date', half: true, show: is('wanted', 'saving') },
+      { name: 'actual', label: 'Actual price paid', type: 'money', half: true, show: is('purchased'), help: 'Leave blank to use the estimated price.' },
+      { name: 'purchasedOn', label: 'Purchase date', type: 'date', half: true, show: is('purchased'), help: 'Leave blank for today.' },
+      { name: 'notes', label: 'Personal notes', type: 'textarea' },
+      { name: 'dream', label: 'Also show in Dream Purchases', type: 'toggle' },
+    ],
+    onSubmit: ({ other, ...v }) => {
+      const url = webLink(v.url), image = pictureOf(v.image), blank = v.actual === 0 && !(rec?.status === 'purchased' && rec.actual === 0);
+      if (v.status === 'saving' && !v.price) return 'Add the estimated price, so your savings have a target.';
+      if (v.url && !url) return 'This purchase link is not a web address. Copy it again from the shop.';
+      if (v.image && !image) return 'This picture address cannot be used. Upload the picture instead.';
+      let category = v.category;
+      if (category === NEW) {
+        const c = addWishCategory(other);
+        if (!c) return 'You already have a category with this name.';
+        category = c.id;
+      }
+      const x = { ...base, ...v, category, url, image, status: base.status, actual: base.actual, purchasedOn: base.purchasedOn } as Wish;
+      const next = v.status === 'purchased' ? buy(x, blank ? x.price : v.actual, v.purchasedOn || today()) : { ...(base.status === 'purchased' ? unbuy(x) : x), status: v.status };
+      put('wishes', next as Wish, rec ? 'Changes saved' : 'Added to your wishlist');
+    },
+  });
+};
+export const editSavings = (x: Wish) => {
+  const is = (k: string) => (v: Values) => v.how === k;
+  openForm({
+    title: `Savings for ${x.name}`, submit: 'Save', values: { how: 'add', amount: '', total: x.saved || '' },
+    fields: [
+      { name: 'how', label: 'What changed?', type: 'select', options: [{ value: 'add', label: 'I saved more' }, { value: 'take', label: 'I used some of it' }, { value: 'set', label: 'Set the total saved' }] },
+      { name: 'amount', label: 'Amount', type: 'money', required: true, show: (v) => v.how !== 'set', help: `${money(x.saved, x.currency)} saved, ${money(savings(x).left, x.currency)} to go.` },
+      { name: 'total', label: 'Total saved', type: 'money', show: is('set') },
+    ],
+    onSubmit: (v) => {
+      const now = ws().wishes.find((i) => i.id === x.id) ?? x;
+      const saved = Math.round((v.how === 'set' ? v.total : now.saved + (v.how === 'add' ? v.amount : -v.amount)) * 100) / 100;
+      if (saved < 0) return `You have ${money(now.saved, x.currency)} saved.`;
+      const done = savings({ ...now, saved });
+      put('wishes', { ...now, saved }, done.pct === 100 ? 'You saved the whole price' : `${done.pct}% saved`);
+    },
+  });
+};
+export const chooseDreams = () => {
+  const open = ws().wishes.filter((x) => x.status !== 'purchased');
+  openForm({
+    title: 'Choose your Dream Purchases', submit: 'Save', values: { ids: open.filter((x) => x.dream).map((x) => x.id) },
+    fields: [{ name: 'ids', label: 'They also stay on your wishlist.', type: 'multi', options: open.map((x) => ({ value: x.id, label: x.name })) }],
+    onSubmit: (v) => {
+      const ids = new Set(v.ids as string[]), asked = new Set(open.map((x) => x.id));
+      store().patch((w) => ({ wishes: w.wishes.map((x) => (asked.has(x.id) && x.dream !== ids.has(x.id) ? { ...x, dream: ids.has(x.id) } : x)) }));
+      toast('Dream Purchases updated');
     },
   });
 };

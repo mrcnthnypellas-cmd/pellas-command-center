@@ -1,0 +1,15 @@
+/* The wishlist shares the Library's cream and plum, on a plain ivory page. */
+.wishlist { --color-base: #faf4ee; background: linear-gradient(180deg, #f8ece6, #faf4ee 340px); }
+.wishlist .panel { border-radius: 18px; }
+.wish-pic { display: grid; }
+img.wish-pic { display: block; }
+.wish-heart { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 99px; color: #8a3350; background: #fffaf6e6; box-shadow: 0 2px 8px -3px #3b262066; transition: transform .18s; }
+.wish-heart:hover { transform: scale(1.07); }
+.dreams { border-top: 1px solid #d9bd94; padding-top: 28px; margin-top: 40px; }
+.dream-row { display: grid; grid-auto-flow: column; grid-auto-columns: min(280px, 72vw); gap: 20px; overflow-x: auto; scroll-snap-type: x proximity; margin-top: 20px; padding: 4px 4px 16px; }
+.dream-row > li { scroll-snap-align: start; }
+.dream-pic { width: 100%; aspect-ratio: 4 / 5; border-radius: 140px 140px 14px 14px; box-shadow: 0 0 0 1px #e2cba8, 0 14px 30px -22px #6b3a2a; }
+.wish-bits { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.wish-bits svg { position: absolute; top: -24px; opacity: 0; animation: wish-fall 3s ease-in forwards; }
+@keyframes wish-fall { 10% { opacity: .9; } 70% { opacity: .7; } to { opacity: 0; transform: translateY(440px) rotate(var(--r)); } }
+@media (prefers-reduced-motion: reduce) { .wish-bits { display: none; } }

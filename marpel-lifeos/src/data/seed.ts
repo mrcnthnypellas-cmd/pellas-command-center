@@ -5,6 +5,7 @@ import type {
 import { DEFAULT_THEME } from '@/data/themes';
 import { addDays, monthEnd, monthKey, monthStart, shiftMonth, startOfWeek, today, weekday } from '@/lib/dates';
 import { sampleBooks } from '@/lib/books';
+import { sampleWishes } from '@/lib/wishes';
 import { withOrder } from '@/lib/finance';
 
 export const DEFAULT_WIDGETS: WidgetPlacement[] = [
@@ -17,7 +18,7 @@ export const DEFAULT_WIDGETS: WidgetPlacement[] = [
 
 export const emptyWorkspace = (ownerId: string): Workspace => ({
   version: 1, ownerId, goals: [], tasks: [], habits: [], businesses: [], projects: [], transactions: [], obligations: [],
-  savingsGoals: [], assets: [], budgets: [], bills: [], orders: [], books: [], openingCash: 0, notes: [], exercises: [], sleep: [], dayActivities: [],
+  savingsGoals: [], assets: [], budgets: [], bills: [], orders: [], books: [], wishes: [], wishCategories: [], openingCash: 0, notes: [], exercises: [], sleep: [], dayActivities: [],
   water: {}, routines: [], wellness: { water: 8, sleepHours: 7.5, exerciseMinutes: 150, steps: 8000 }, reviews: [],
   visionStatements: { 1: '', 3: '', 5: '' }, visionItems: [], coach: [], widgets: DEFAULT_WIDGETS,
   readNotifications: [], dismissedNotifications: [], currency: 'PHP', theme: DEFAULT_THEME,
@@ -167,7 +168,7 @@ export const buildSample = (ownerId: string, persona: Persona): Workspace => {
   }
 
   const base = emptyWorkspace(ownerId);
-  const common = { transactions, bills, orders, books: sampleBooks(d), exercises: exercises.reverse(), sleep: sleep.reverse(), dayActivities: dayActivities.reverse(), water };
+  const common = { transactions, bills, orders, books: sampleBooks(d), wishes: sampleWishes(d), exercises: exercises.reverse(), sleep: sleep.reverse(), dayActivities: dayActivities.reverse(), water };
   const lastWeek = addDays(startOfWeek(T), -7), prevWeek = addDays(startOfWeek(T), -14);
   const lastMonth = shiftMonth(monthKey(T), -1);
 
