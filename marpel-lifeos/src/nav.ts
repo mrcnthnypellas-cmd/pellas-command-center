@@ -1,5 +1,5 @@
 import {
-  BookOpen, Briefcase, Heart, LibraryBig, CalendarDays, CheckCircle2, CreditCard, Gauge, HeartPulse, LayoutDashboard, Bell, MessageSquareText,
+  BookOpen, Briefcase, Dumbbell, Heart, LibraryBig, CalendarDays, CheckCircle2, CreditCard, Gauge, HeartPulse, LayoutDashboard, Bell, MessageSquareText,
   Milestone, NotebookPen, ScrollText, Settings2, SlidersHorizontal, Target, UserRound, Users, Wallet, Workflow, type LucideIcon,
 } from 'lucide-react';
 import type { ModuleId } from '@/types';
@@ -19,6 +19,8 @@ export const NAV: NavGroup[] = [
     { id: 'planner', label: 'Planner', icon: CalendarDays, module: 'planner' },
     { id: 'goals', label: 'Goals', icon: Target, module: 'goals' },
     { id: 'habits', label: 'Habits', icon: CheckCircle2, module: 'habits' },
+    // Shares Health's access and its exercise log. Health stays last, because the last item names the access.
+    { id: 'workouts', label: 'Workouts', icon: Dumbbell, module: 'health' },
     { id: 'health', label: 'Health', icon: HeartPulse, module: 'health' },
     { id: 'reviews', label: 'Reviews', icon: NotebookPen, module: 'reviews' },
     { id: 'vision', label: 'Future vision', icon: Milestone, module: 'vision' },

@@ -5,6 +5,7 @@ import type { ChecklistItem } from '@/types';
 import { readCover, readPicture } from '@/lib/books';
 import { pictureOf } from '@/lib/wishes';
 import { cx, uid } from '@/lib/util';
+import { Chips, Levels, Moves } from './picks';
 import { Button, IconButton } from './ui';
 
 export const Dialog = ({ onClose, children, className, label }: { onClose: () => void; children: ReactNode; className?: string; label: string }) => {
@@ -85,6 +86,9 @@ const Input = ({ f, v, set, id }: { f: Field; v: Values; set: (x: unknown) => vo
     case 'tags': return <input id={id} className="field" value={val ?? ''} placeholder={f.placeholder ?? 'Separate with commas'} onChange={(e) => set(e.target.value)} />;
     case 'number': case 'money': return <input id={id} className="field" type="number" inputMode="decimal" min={f.min ?? 0} max={f.max} step={f.step ?? 'any'} value={val ?? ''} placeholder={f.placeholder} onChange={(e) => set(e.target.value === '' ? '' : +e.target.value)} />;
     case 'image': return <ImageInput id={id} value={val ?? ''} set={set} link={f.link} />;
+    case 'chips': return <Chips id={id} label={f.label} value={val} onChange={set} options={f.options!} />;
+    case 'levels': return <Levels id={id} label={f.label} value={val} onChange={set} options={f.options!} />;
+    case 'moves': return <Moves id={id} value={val} onChange={set} />;
     case 'note': return null;
     default: return <input id={id} className="field" type={f.type} value={val ?? ''} placeholder={f.placeholder} autoComplete={f.type === 'password' ? 'new-password' : 'off'} onChange={(e) => set(e.target.value)} />;
   }
@@ -168,7 +172,7 @@ const FormDialog = ({ form }: { form: FormSpec }) => {
 
 export const Overlays = () => {
   const { form, confirm, toasts } = useUi();
-  const tones = ['library', 'wishlist'].includes(useRoute().page) && 'library-tones';
+  const { page } = useRoute(), tones = page === 'workouts' ? 'workout-tones' : ['library', 'wishlist'].includes(page) && 'library-tones';
   const settle = (ok: boolean) => { useUi.setState({ confirm: null }); confirm?.resolve(ok); };
   return (
     <div className={tones || undefined}>

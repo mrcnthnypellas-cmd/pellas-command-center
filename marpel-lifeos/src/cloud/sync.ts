@@ -13,8 +13,8 @@ export interface Item { c: string; i: string; d: unknown; p: number; b: number }
 export type Result = { c: string; i: string } & ({ r: number; conflict?: false; error?: undefined } | { conflict: true; d: unknown; p: number; r: number; error?: undefined } | { error: string; conflict?: false });
 export interface Transport { pull(since: number): Promise<Row[]>; save(items: Item[]): Promise<Result[]> }
 
-const SETTINGS = ['openingCash', 'water', 'wellness', 'visionStatements', 'widgets', 'readNotifications', 'dismissedNotifications', 'currency', 'theme'] as const;
-const LISTS = ['goals', 'tasks', 'habits', 'businesses', 'projects', 'transactions', 'obligations', 'savingsGoals', 'assets', 'budgets', 'bills', 'orders', 'books', 'wishes', 'wishCategories', 'notes', 'exercises', 'sleep', 'dayActivities', 'routines', 'reviews', 'visionItems', 'coach'] as const;
+const SETTINGS = ['openingCash', 'water', 'wellness', 'fitness', 'visionStatements', 'widgets', 'readNotifications', 'dismissedNotifications', 'currency', 'theme'] as const;
+const LISTS = ['goals', 'tasks', 'habits', 'businesses', 'projects', 'transactions', 'obligations', 'savingsGoals', 'assets', 'budgets', 'bills', 'orders', 'books', 'wishes', 'wishCategories', 'notes', 'exercises', 'workoutPlan', 'workoutCategories', 'fitnessGoals', 'weights', 'fitnessDays', 'sleep', 'dayActivities', 'routines', 'reviews', 'visionItems', 'coach'] as const;
 type List = (typeof LISTS)[number];
 type Rec = { id: string };
 type Bag = Record<string, unknown>;

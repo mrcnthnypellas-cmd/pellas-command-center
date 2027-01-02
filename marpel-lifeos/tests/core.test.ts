@@ -8,11 +8,12 @@ import { buildNotices } from '@/lib/notifications';
 import { buildSample, emptyWorkspace } from '@/data/seed';
 import { DEMO } from '@/data/seedUsers';
 import { openWorkspace, useStore } from '@/state/store';
+import { categoryOfWorkout, checkRate, fitnessStats, goalProgress, workoutMinutes, workoutStreaks } from '@/lib/fitness';
 import { libraryStats, moveBook, progress, setPage } from '@/lib/books';
 import { readBackup } from '@/services/backup';
 import { canUseModule } from '@/services/access';
 import { buy, categoryOf, pictureOf, savings, sortWishes, unbuy, webLink, wishStats } from '@/lib/wishes';
-import type { Bill, Book, Order, Task, Transaction, Wish } from '@/types';
+import type { Bill, Book, Exercise, FitnessGoal, Order, Task, Transaction, Wish } from '@/types';
 
 const s = () => useStore.getState();
 const register = (d: Parameters<ReturnType<typeof s>['register']>[0]) => s().register(d) as { error?: string; pending?: boolean };
@@ -320,5 +321,50 @@ describe('wishlist', () => {
     expect(pictureOf('http://a.co/x.jpg')).toBe('https://a.co/x.jpg');
     expect(pictureOf('data:image/jpeg;base64,AAAA')).toBe('data:image/jpeg;base64,AAAA');
     expect(pictureOf('data:image/svg+xml;base64,AAAA')).toBe('');
+  });
+});
+
+describe('workouts', () => {
+  // 2027-01-06 is a Wednesday; its week starts on Monday the 4th.
+  const now = '2027-01-06', e = (date: string, d: Partial<Exercise> = {}): Exercise => ({ id: date + Math.random(), date, activity: 'Gym', minutes: 40, intensity: 'moderate', notes: '', ...d });
+  const w = (exercises: Exercise[], days: number[] = []) => ({ ...emptyWorkspace('x'), exercises, workoutPlan: days.map((n) => ({ id: String(n), category: 'Strength', name: '', minutes: 45 })) });
+  it('keeps a streak through planned rest days only', () => {
+    const logs = ['2027-01-01', '2027-01-04', '2027-01-05'].map((d) => e(d));
+    expect(workoutStreaks(w(logs, [1, 2, 3, 5]), now)).toEqual({ current: 3, best: 3 });
+    expect(workoutStreaks(w(logs), now)).toEqual({ current: 2, best: 2 });
+    expect(workoutStreaks(w(logs, [1, 2, 3, 5]), '2027-01-07')).toEqual({ current: 0, best: 3 });
+    expect(workoutStreaks(w([]), now)).toEqual({ current: 0, best: 0 });
+  });
+  it('counts weeks, months and minutes', () => {
+    const s = fitnessStats(w([e('2026-12-29'), e('2026-12-31', { activity: 'Brisk walk' }), e('2027-01-04'), e('2027-01-04', { minutes: 20 }), e('2027-01-05')], [1, 3]), now);
+    expect(s).toMatchObject({ total: 5, minutes: 180, target: 2, month: 3, weeksHit: 2, weeksAll: 2 });
+    expect(s.week).toMatchObject({ days: 2, minutes: 100 });
+    expect(s.byWeek.slice(-2).map((x) => [x.week, x.n, x.score])).toEqual([['2026-12-28', 2, 100], ['2027-01-04', 3, 100]]);
+    expect(s.byMonth.slice(-2).map((x) => x.minutes)).toEqual([80, 100]);
+    expect(s.byCategory).toEqual([{ category: 'Strength', n: 4 }, { category: 'Walking', n: 1 }]);
+  });
+  it('takes the minutes typed in, or the two times', () => {
+    expect(workoutMinutes({ minutes: 45, start: '', end: '' })).toBe(45);
+    expect(workoutMinutes({ minutes: 0, start: '23:40', end: '00:10' })).toBe(30);
+    expect(workoutMinutes({ minutes: 40, start: '17:00', end: '18:00' })).toBe(40);
+    expect(workoutMinutes({ minutes: 70, start: '17:00', end: '18:00' })).toBe(70);
+    for (const v of [{ minutes: 0, start: '', end: '' }, { minutes: 0, start: '17:00', end: '17:00' }, { minutes: 1500, start: '', end: '' }] as const) expect(typeof workoutMinutes(v)).toBe('string');
+  });
+  it('measures goals', () => {
+    const g: FitnessGoal = { id: 'g', name: 'G', kind: 'weekly', target: 4, start: 0, current: 0, unit: '', category: '', targetDate: '', createdAt: now };
+    const ws = w([e('2027-01-04'), e('2027-01-05', { activity: 'Walk', minutes: 30 }), e(now, { category: 'Walking', minutes: 10 })]);
+    expect(goalProgress(ws, g, now).pct).toBe(75);
+    expect(goalProgress(ws, { ...g, kind: 'daily', target: 30, category: 'Walking' }, now)).toEqual({ pct: 14, text: '1 of 7 days this week. Today 10 of 30 min' });
+    const own = { ...g, kind: 'manual' as const, start: 20, current: 50, target: 60 };
+    expect(goalProgress(ws, own, now).pct).toBe(75);
+    expect(goalProgress(ws, { ...own, start: 30, current: 27, target: 25 }, now).pct).toBe(60);
+    expect(goalProgress(ws, { ...own, current: 70 }, now).pct).toBe(100);
+  });
+  it('ticks the checklist from records as well as by hand', () => {
+    const ws = { ...w([e(now, { activity: 'Evening walk' })]), water: { [now]: 8 }, fitnessDays: [{ id: now, done: ['recovery', 'walk'] }] };
+    expect(checkRate(ws, now, now)).toBe(67);
+    expect(checkRate(ws, '2027-01-04', now)).toBe(22);
+    expect(checkRate({ ...ws, fitness: { ...ws.fitness, checks: [] } }, now, now)).toBe(0);
+    expect(categoryOfWorkout({ activity: 'x', category: 'gone' }, [])).toBe('Other');
   });
 });

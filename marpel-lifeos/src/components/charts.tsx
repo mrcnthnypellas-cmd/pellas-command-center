@@ -26,8 +26,8 @@ const Legend = ({ series }: { series: Series[] }) => (
 );
 
 /** Chart card with a legend and a table view of the same numbers. */
-export const ChartPanel = ({ title, labels, series, fmt, kind = 'line', height = 220, action, className, max }: {
-  title: string; labels: string[]; series: Series[]; fmt: (n: number) => string; kind?: 'line' | 'bar'; height?: number; action?: ReactNode; className?: string; max?: number;
+export const ChartPanel = ({ title, labels, series, fmt, kind = 'line', height = 220, action, className, max, min }: {
+  title: string; labels: string[]; series: Series[]; fmt: (n: number) => string; kind?: 'line' | 'bar'; height?: number; action?: ReactNode; className?: string; max?: number; min?: number;
 }) => {
   const [table, setTable] = useState(false);
   return (
@@ -37,7 +37,7 @@ export const ChartPanel = ({ title, labels, series, fmt, kind = 'line', height =
           <tbody>{labels.map((l, i) => <tr key={i}><td>{l}</td>{series.map((s) => <td key={s.name}>{fmt(s.values[i])}</td>)}</tr>)}</tbody></table></div>
       ) : (<>
         {series.length > 1 && <Legend series={series} />}
-        <Plot labels={labels} series={series} fmt={fmt} kind={kind} height={height} max={max} />
+        <Plot labels={labels} series={series} fmt={fmt} kind={kind} height={height} max={max} min={min} />
       </>)}
     </Panel>
   );
@@ -49,7 +49,7 @@ const nice = (m: number) => {
   return [1, 1.5, 2, 3, 4, 5, 8, 10].map((k) => k * p).find((x) => x >= m)!;
 };
 
-export const Plot = ({ labels, series, fmt, kind, height: least, max }: { labels: string[]; series: Series[]; fmt: (n: number) => string; kind: 'line' | 'bar'; height: number; max?: number }) => {
+export const Plot = ({ labels, series, fmt, kind, height: least, max, min = 0 }: { labels: string[]; series: Series[]; fmt: (n: number) => string; kind: 'line' | 'bar'; height: number; max?: number; min?: number }) => {
   const [ref, w, height] = useSize();
   const [at, setAt] = useState<number | null>(null);
   const top = max ?? nice(Math.max(0, ...series.flatMap((s) => s.values)));
@@ -57,7 +57,7 @@ export const Plot = ({ labels, series, fmt, kind, height: least, max }: { labels
   const iw = Math.max(1, w - L - R), ih = height - T - B;
   const band = iw / Math.max(1, n);
   const x = (i: number) => (kind === 'bar' ? L + band * (i + 0.5) : L + (n < 2 ? iw / 2 : (iw * i) / (n - 1)));
-  const y = (v: number) => T + ih - (Math.max(0, v) / top) * ih;
+  const y = (v: number) => T + ih - (Math.max(0, v - min) / (top - min)) * ih;
   const every = Math.ceil(n / Math.max(1, Math.floor(iw / 56)));
   const bw = Math.min(22, (band * 0.62 - 2 * (series.length - 1)) / series.length);
   const find = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -77,7 +77,7 @@ export const Plot = ({ labels, series, fmt, kind, height: least, max }: { labels
       {w > 0 && n > 0 && (
         <svg width={w} height={height} tabIndex={0} role="img" aria-label={`Chart of ${series.map((s) => s.name).join(', ')}. Use left and right arrows to read values.`} className="absolute inset-0 touch-pan-y"
           onPointerMove={find} onPointerDown={find} onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)} onKeyDown={key}>
-          {[0, 0.5, 1].map((k) => <g key={k}><line x1={L} x2={w - R} y1={y(top * k)} y2={y(top * k)} stroke="var(--color-line)" /><text x={L - 8} y={y(top * k) + 4} textAnchor="end" fontSize="13" fill="var(--color-mute)">{fmt(top * k)}</text></g>)}
+          {[0, 0.5, 1].map((k) => <g key={k}><line x1={L} x2={w - R} y1={y(min + (top - min) * k)} y2={y(min + (top - min) * k)} stroke="var(--color-line)" /><text x={L - 8} y={y(min + (top - min) * k) + 4} textAnchor="end" fontSize="13" fill="var(--color-mute)">{fmt(min + (top - min) * k)}</text></g>)}
           {labels.map((l, i) => (n - 1 - i) % every === 0 && <text key={i} x={x(i)} y={height - 7} textAnchor={kind === 'line' && i === n - 1 && n > 1 ? 'end' : 'middle'} fontSize="13" fill="var(--color-mute)">{l}</text>)}
           {kind === 'line' && at !== null && <line x1={x(at)} x2={x(at)} y1={T} y2={T + ih} stroke="var(--color-edge)" />}
           {kind === 'line' ? series.map((s, k) => {

@@ -102,6 +102,7 @@ Preferences offers four: Black & Gold (default), Rose Gold, Blush and Lavender. 
 7. **Business and projects.** Add a business, a project and an expense. Drag cards on the board, or use the menu on each card. Check List, Calendar and Timeline.
 8. **Finance.** Record income, an expense and a debt payment. Charts, budgets and net worth follow. In Bills, add a monthly bill and mark it paid; in Shopping, add an order. Paid ones appear in Transactions by themselves; orders to pay or refunded do not count.
    **Library** (under Mind, part of Knowledge vault access). Continue a book, save a page, move it between shelves, add one with a picture. Covers are shrunk on the device before saving.
+   **Workouts** (under Life, part of Health access). Plan the week, tick a day, log a workout with sets, add a goal, a weight and checklist ticks. Workouts and Health's exercise log are the same records. There is no timer.
    **Wishlist** (under Life, part of Knowledge vault access). Add an item with a picture or a picture address, update its savings, tap Bought It!, then undo it. Totals are kept per currency, because there are no exchange rates. A purchase in the currency Finance uses is recorded there as one Shopping expense, which follows later edits, undo and deletion.
 9. **Vault, reviews, coach.** Search notes with Ctrl+K. Save a weekly and a monthly review. Ask the coach a suggested question and use its buttons.
 10. **Start over.** Admin, Platform settings, Reset demo.

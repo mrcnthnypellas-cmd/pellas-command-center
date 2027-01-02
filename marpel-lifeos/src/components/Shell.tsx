@@ -9,6 +9,7 @@ import { CLOUD } from '@/cloud/config';
 import { cx, money } from '@/lib/util';
 import { relDay } from '@/lib/dates';
 import * as ed from '@/modules/editors';
+import { editWorkout } from '@/modules/workoutForms';
 import { Avatar, IconButton, Mark, Wordmark } from './ui';
 import { Dialog } from './Overlays';
 
@@ -59,6 +60,7 @@ const QUICK: { label: string; module: ModuleId; run: () => void }[] = [
   { label: 'Event', module: 'planner', run: () => ed.editTask({ preset: { kind: 'event', startTime: '09:00' } }) },
   { label: 'Goal', module: 'goals', run: () => ed.editGoal() },
   { label: 'Habit', module: 'habits', run: () => ed.editHabit() },
+  { label: 'Workout', module: 'health', run: () => editWorkout() },
   { label: 'Transaction', module: 'finance', run: () => ed.editTx() },
   { label: 'Online order', module: 'finance', run: () => ed.editOrder() },
   { label: 'Book', module: 'vault', run: () => ed.editBook() },
@@ -113,6 +115,7 @@ const Palette = () => {
     if (can('projects')) ws.projects.filter((p) => has(p.name, p.description)).slice(0, 5).forEach((p) => out.push({ kind: 'Project', title: p.name, run: () => go('project--' + p.id) }));
     if (can('business')) ws.businesses.filter((b) => has(b.name, b.industry)).forEach((b) => out.push({ kind: 'Business', title: b.name, run: () => go('business-profile--' + b.id) }));
     if (can('vault')) ws.notes.filter((n) => has(n.title, n.body, ...n.tags)).slice(0, 5).forEach((n) => out.push({ kind: 'Note', title: n.title, detail: n.category, run: () => ed.editNote({ rec: n }) }));
+    if (can('health')) ws.exercises.filter((e) => has(e.activity, e.notes)).slice(0, 4).forEach((e) => out.push({ kind: 'Workout', title: e.activity, detail: `${e.minutes} min, ${relDay(e.date)}`, run: () => editWorkout({ rec: e }) }));
     if (can('finance')) ws.transactions.filter((t) => has(t.description, t.category)).slice(0, 4).forEach((t) => out.push({ kind: 'Money', title: t.description || t.category, detail: `${money(t.amount, ws.currency)}, ${relDay(t.date)}`, run: () => ed.editTx({ rec: t }) }));
     if (can('vault')) ws.books.filter((b) => has(b.title, b.author)).slice(0, 5).forEach((b) => out.push({ kind: 'Book', title: b.title, detail: b.author, run: () => go('library--' + b.id) }));
     if (can('vault')) ws.wishes.filter((x) => has(x.name, x.store)).slice(0, 5).forEach((x) => out.push({ kind: 'Wish', title: x.name, detail: x.price ? money(x.price, x.currency) : '', run: () => ed.editWish({ rec: x }) }));

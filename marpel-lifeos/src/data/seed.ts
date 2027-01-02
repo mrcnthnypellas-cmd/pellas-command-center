@@ -1,6 +1,6 @@
 /** Sample records. Dates are always relative to today, so the demo never looks stale. */
 import type {
-  Bill, ChecklistItem, Goal, GoalEvent, Habit, Horizon, Note, Order, Priority, Project, Task, Transaction, TxType, WidgetPlacement, Workspace,
+  Bill, ChecklistItem, Exercise, Goal, GoalEvent, Habit, Horizon, Note, Order, Priority, Project, Task, Transaction, TxType, WidgetPlacement, Workspace,
 } from '@/types';
 import { DEFAULT_THEME } from '@/data/themes';
 import { addDays, monthEnd, monthKey, monthStart, shiftMonth, startOfWeek, today, weekday } from '@/lib/dates';
@@ -18,7 +18,8 @@ export const DEFAULT_WIDGETS: WidgetPlacement[] = [
 
 export const emptyWorkspace = (ownerId: string): Workspace => ({
   version: 1, ownerId, goals: [], tasks: [], habits: [], businesses: [], projects: [], transactions: [], obligations: [],
-  savingsGoals: [], assets: [], budgets: [], bills: [], orders: [], books: [], wishes: [], wishCategories: [], openingCash: 0, notes: [], exercises: [], sleep: [], dayActivities: [],
+  savingsGoals: [], assets: [], budgets: [], bills: [], orders: [], books: [], wishes: [], wishCategories: [], openingCash: 0, notes: [], exercises: [], workoutPlan: [], workoutCategories: [], fitnessGoals: [], weights: [], fitnessDays: [],
+  fitness: { height: 0, targetWeight: 0, level: '', weeklyTarget: 0, aims: [], types: [], checks: ['workout', 'walk', 'stretch', 'water', 'sleep', 'recovery'] }, sleep: [], dayActivities: [],
   water: {}, routines: [], wellness: { water: 8, sleepHours: 7.5, exerciseMinutes: 150, steps: 8000 }, reviews: [],
   visionStatements: { 1: '', 3: '', 5: '' }, visionItems: [], coach: [], widgets: DEFAULT_WIDGETS,
   readNotifications: [], dismissedNotifications: [], currency: 'PHP', theme: DEFAULT_THEME,
@@ -155,7 +156,7 @@ export const buildSample = (ownerId: string, persona: Persona): Workspace => {
   transactions.sort((a, b) => b.date.localeCompare(a.date));
 
   /* ---- wellness ---- */
-  const exercises = [], sleep = [], dayActivities = [], water: Record<string, number> = {};
+  const exercises: Exercise[] = [], sleep = [], dayActivities = [], water: Record<string, number> = {};
   const acts = [['Strength training', 45], ['Morning run', 30], ['Brisk walk', 35], ['Cycling', 50], ['Badminton', 60]] as const;
   for (let i = 34; i >= 0; i--) {
     if (i && rnd() < 0.52) {
@@ -169,8 +170,21 @@ export const buildSample = (ownerId: string, persona: Persona): Workspace => {
     water[d(-i)] = i ? Math.round(between(4.6, 9.4)) : 3;
   }
 
+  const gym = exercises.filter((e) => e.activity === 'Strength training').pop();
+  if (gym) Object.assign(gym, { category: 'Strength', start: '17:30', end: '18:30', feel: '4', notes: 'Last set was heavy but clean.', moves: [{ id: id('mv'), name: 'Goblet squat', sets: '3', reps: '12', weight: '20 kg' }, { id: id('mv'), name: 'Bench press', sets: '4', reps: '8', weight: '40 kg' }, { id: id('mv'), name: 'Plank', sets: '3', reps: '45 sec', weight: '' }] });
+  const training: Pick<Workspace, 'workoutPlan' | 'fitnessGoals' | 'weights' | 'fitnessDays' | 'fitness'> = {
+    workoutPlan: [{ id: '1', category: 'Pilates', name: '', minutes: 40 }, { id: '2', category: 'Strength', name: 'Upper body', minutes: 45 }, { id: '4', category: 'Walking', name: '', minutes: 30 }, { id: '5', category: 'Strength', name: 'Lower body', minutes: 45 }, { id: '6', category: 'Yoga', name: '', minutes: 30 }],
+    fitnessGoals: [
+      { id: 'fg-1', name: 'Exercise 4 times a week', kind: 'weekly', target: 4, start: 0, current: 0, unit: '', category: '', targetDate: '', createdAt: d(-30) },
+      { id: 'fg-2', name: 'Walk 30 minutes daily', kind: 'daily', target: 30, start: 0, current: 0, unit: '', category: 'Walking', targetDate: d(60), createdAt: d(-30) },
+      { id: 'fg-3', name: 'Squat 60 kg', kind: 'manual', target: 60, start: 20, current: 44, unit: 'kg', category: '', targetDate: d(90), createdAt: d(-30) },
+    ],
+    weights: [64.2, 64, 63.9, 64.1, 63.6, 63.5].map((kg, i) => ({ id: `wt-${i + 1}`, date: d(i * 7 - 36), kg, notes: '' })),
+    fitnessDays: [{ id: d(-1), done: ['stretch', 'recovery'] }],
+    fitness: { ...emptyWorkspace(ownerId).fitness, height: 165, level: 'some', aims: ['Build strength', 'Stay consistent'], types: ['Strength', 'Pilates', 'Walking'] },
+  };
   const base = emptyWorkspace(ownerId);
-  const common = { transactions, bills, orders, books: sampleBooks(d), wishes, exercises: exercises.reverse(), sleep: sleep.reverse(), dayActivities: dayActivities.reverse(), water };
+  const common = { ...training, transactions, bills, orders, books: sampleBooks(d), wishes, exercises: exercises.reverse(), sleep: sleep.reverse(), dayActivities: dayActivities.reverse(), water };
   const lastWeek = addDays(startOfWeek(T), -7), prevWeek = addDays(startOfWeek(T), -14);
   const lastMonth = shiftMonth(monthKey(T), -1);
 

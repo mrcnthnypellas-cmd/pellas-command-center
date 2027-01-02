@@ -1,15 +1,16 @@
 import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
+import type { LucideIcon } from 'lucide-react';
 import { uid } from '@/lib/util';
 
 export type FieldType =
   | 'text' | 'email' | 'password' | 'textarea' | 'select' | 'date' | 'time' | 'month' | 'number' | 'money'
-  | 'toggle' | 'range' | 'tags' | 'checklist' | 'days' | 'multi' | 'note' | 'image';
+  | 'toggle' | 'range' | 'tags' | 'checklist' | 'days' | 'multi' | 'note' | 'image' | 'chips' | 'levels' | 'moves';
 export interface Field {
   name: string;
   label: string;
   type: FieldType;
-  options?: readonly { value: string; label: string }[];
+  options?: readonly { value: string; label: string; icon?: LucideIcon }[];
   required?: boolean;
   placeholder?: string;
   help?: string;

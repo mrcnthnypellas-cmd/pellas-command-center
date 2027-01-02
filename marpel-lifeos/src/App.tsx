@@ -22,6 +22,7 @@ import { ProjectDetail, Projects } from '@/modules/Projects';
 import { Finance } from '@/modules/Finance';
 import { Library } from '@/modules/Library';
 import { Wishlist } from '@/modules/Wishlist';
+import { Workouts } from '@/modules/Workouts';
 import { Vault } from '@/modules/Vault';
 import { Coach } from '@/modules/Coach';
 import { Notifications, Preferences, Profile, Subscription } from '@/modules/Account';
@@ -35,6 +36,7 @@ const ROUTES: Record<string, Route> = {
   goal: { module: 'goals', view: (id) => <GoalDetail id={id} /> },
   habits: { module: 'habits', view: () => <Habits /> },
   health: { module: 'health', view: () => <Health /> },
+  workouts: { module: 'health', view: (id) => <Workouts section={id} /> },
   reviews: { module: 'reviews', view: () => <Reviews /> },
   vision: { module: 'vision', view: () => <Vision /> },
   business: { module: 'business', view: () => <BusinessHome /> },

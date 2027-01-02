@@ -277,7 +277,44 @@ export interface Note {
   updatedAt: string;
 }
 
-export interface Exercise { id: string; date: string; activity: string; minutes: number; intensity: 'light' | 'moderate' | 'hard'; notes: string }
+export interface WorkoutMove { id: string; name: string; sets: string; reps: string; weight: string }
+/** A workout. Entries from Health's short form leave out the optional details. */
+export interface Exercise {
+  id: string;
+  date: string;
+  activity: string;
+  minutes: number;
+  intensity: 'very-light' | 'light' | 'moderate' | 'hard' | 'very-hard';
+  notes: string;
+  /** A standard category's name, or the id of a custom one. */
+  category?: string;
+  start?: string;
+  end?: string;
+  moves?: WorkoutMove[];
+  /** '1' drained to '5' energized, or empty. */
+  feel?: string;
+}
+export interface WorkoutCategory { id: string; name: string }
+/** One training day of the repeating week. The id is the weekday, '0' for Sunday. A weekday without one is a rest day. */
+export interface PlannedWorkout { id: string; category: string; name: string; minutes: number }
+export interface FitnessGoal {
+  id: string;
+  name: string;
+  /** weekly: workout days in the week. daily: minutes each day. manual: the person's own number. */
+  kind: 'weekly' | 'daily' | 'manual';
+  target: number;
+  start: number;
+  current: number;
+  unit: string;
+  category: string;
+  targetDate: string;
+  createdAt: string;
+}
+export interface WeightEntry { id: string; date: string; kg: number; notes: string }
+/** Checklist items ticked by hand. The id is the date. */
+export interface FitnessDay { id: string; done: string[] }
+/** weeklyTarget 0 follows the number of planned days. */
+export interface FitnessProfile { height: number; targetWeight: number; level: string; weeklyTarget: number; aims: string[]; types: string[]; checks: string[] }
 export interface Sleep { id: string; date: string; bedtime: string; wake: string; quality: number }
 export interface DayActivity { id: string; date: string; title: string; steps: number; energy: number; notes: string }
 export interface Routine { id: string; name: string; time: string; steps: ChecklistItem[]; log: Record<string, string[]> }
@@ -343,6 +380,12 @@ export interface Workspace {
   openingCash: number;
   notes: Note[];
   exercises: Exercise[];
+  workoutPlan: PlannedWorkout[];
+  workoutCategories: WorkoutCategory[];
+  fitnessGoals: FitnessGoal[];
+  weights: WeightEntry[];
+  fitnessDays: FitnessDay[];
+  fitness: FitnessProfile;
   sleep: Sleep[];
   dayActivities: DayActivity[];
   water: Record<string, number>;

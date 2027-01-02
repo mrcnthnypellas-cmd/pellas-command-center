@@ -16,6 +16,8 @@ beforeAll(async () => {
 });
 afterAll(() => { sql("delete from auth.users where email like '%@test.local'"); sql('update public.platform set allow_registration = true, require_approval = false'); });
 
+const FITNESS = ['workoutPlan', 'workoutCategories', 'fitnessGoals', 'weights', 'fitnessDays'];
+
 describe('private records', () => {
   it('open for their owner', async () => {
     const { data } = await ana.c.from('records').select('data').eq('id', 'secret');
@@ -52,11 +54,11 @@ describe('private records', () => {
     const { data } = await ana.c.from('records').select('rev').like('id', 'p%-%');
     expect(new Set(data!.map((r) => r.rev)).size).toBe(100);
   });
-  it('accept bills, orders, books and wishes, private like the rest', async () => {
-    const { data } = await save(ana, [item('w', { id: 'w', name: 'private' }, 0, 'bills'), item('o', { id: 'o', item: 'private' }, 0, 'orders'), item('k', { id: 'k', title: 'private' }, 0, 'books'), item('h', { id: 'h', name: 'private' }, 0, 'wishes'), item('hc', { id: 'hc', name: 'private' }, 0, 'wishCategories')]);
-    expect(data.map((x: { error?: string }) => x.error)).toEqual([undefined, undefined, undefined, undefined, undefined]);
-    expect((await ana.c.from('records').select('id').in('collection', ['bills', 'orders', 'books', 'wishes', 'wishCategories'])).data).toHaveLength(5);
-    for (const p of [ben, boss]) expect((await p.c.from('records').select('id').in('collection', ['bills', 'orders', 'books', 'wishes', 'wishCategories'])).data).toEqual([]);
+  it('accept bills, orders, books, wishes and fitness records, private like the rest', async () => {
+    const { data } = await save(ana, [item('w', { id: 'w', name: 'private' }, 0, 'bills'), item('o', { id: 'o', item: 'private' }, 0, 'orders'), item('k', { id: 'k', title: 'private' }, 0, 'books'), item('h', { id: 'h', name: 'private' }, 0, 'wishes'), item('hc', { id: 'hc', name: 'private' }, 0, 'wishCategories'), ...FITNESS.map((c) => item(c, { id: c, kg: 1 }, 0, c))]);
+    expect(data.map((x: { error?: string }) => x.error)).toEqual(Array(10).fill(undefined));
+    expect((await ana.c.from('records').select('id').in('collection', ['bills', 'orders', 'books', 'wishes', 'wishCategories', ...FITNESS])).data).toHaveLength(10);
+    for (const p of [ben, boss]) expect((await p.c.from('records').select('id').in('collection', ['bills', 'orders', 'books', 'wishes', 'wishCategories', ...FITNESS])).data).toEqual([]);
   });
   it('refuse unknown kinds and oversized records without failing the rest', async () => {
     const { data } = await save(ana, [item('a', {}, 0, 'hack'), item('big', { t: 'x'.repeat(300_000) }), item('ok', { id: 'ok' })]);

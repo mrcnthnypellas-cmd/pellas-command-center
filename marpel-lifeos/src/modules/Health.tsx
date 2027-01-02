@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Minus, Pencil, Plus } from 'lucide-react';
 import type { DayActivity, Exercise, Routine, Sleep } from '@/types';
 import { addDays, fmtDay, fmtTime, range, relDay, startOfWeek, today } from '@/lib/dates';
+import { labelOf } from '@/data/options';
+import { INTENSITIES } from '@/lib/fitness';
 import { sleepHours } from '@/lib/metrics';
 import { pct, sum, uid } from '@/lib/util';
 import { store, useWs } from '@/state/store';
@@ -13,7 +15,7 @@ import { removeRecord } from './editors';
 const SCALE = [1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: ['1, very low', '2, low', '3, fair', '4, good', '5, excellent'][n - 1] }));
 const editExercise = (rec?: Exercise) => openForm({
   title: rec ? 'Edit exercise' : 'Log exercise', values: rec ?? { id: uid(), date: today(), activity: '', minutes: 30, intensity: 'moderate', notes: '' }, onDelete: rec && (() => removeRecord('exercises', rec.id, rec.activity)),
-  fields: [{ name: 'activity', label: 'Activity', type: 'text', required: true, placeholder: 'Morning run' }, { name: 'date', label: 'Date', type: 'date', required: true, half: true }, { name: 'minutes', label: 'Minutes', type: 'number', required: true, min: 1, max: 1440, half: true }, { name: 'intensity', label: 'Intensity', type: 'select', half: true, options: [{ value: 'light', label: 'Light' }, { value: 'moderate', label: 'Moderate' }, { value: 'hard', label: 'Hard' }] }, { name: 'notes', label: 'Notes', type: 'textarea' }],
+  fields: [{ name: 'activity', label: 'Activity', type: 'text', required: true, placeholder: 'Morning run' }, { name: 'date', label: 'Date', type: 'date', required: true, half: true }, { name: 'minutes', label: 'Minutes', type: 'number', required: true, min: 1, max: 1440, half: true }, { name: 'intensity', label: 'Intensity', type: 'select', half: true, options: INTENSITIES }, { name: 'notes', label: 'Notes', type: 'textarea' }],
   onSubmit: (v) => { store().upsert('exercises', v as Exercise); toast('Exercise saved'); },
 });
 const editSleep = (rec?: Sleep) => openForm({
@@ -71,7 +73,7 @@ export const Health = () => {
         <div className="space-y-3">
           <Tabs label="Wellness log" value={log} onChange={setLog} options={[{ value: 'exercise', label: 'Exercise log' }, { value: 'sleep', label: 'Sleep log' }, { value: 'activity', label: 'Daily activities' }]} />
           <Panel flush title="History" action={<Button kind="text" onClick={() => (log === 'exercise' ? editExercise() : log === 'sleep' ? editSleep() : editActivity())}>Add entry</Button>}>
-            <ul>{log === 'exercise' ? by(ws.exercises).map((e) => <Row key={e.id} title={e.activity} detail={`${relDay(e.date)}, ${e.intensity}`} value={`${e.minutes} min`} onClick={() => editExercise(e)} />)
+            <ul>{log === 'exercise' ? by(ws.exercises).map((e) => <Row key={e.id} title={e.activity} detail={`${relDay(e.date)}, ${labelOf(INTENSITIES, e.intensity).toLowerCase()}`} value={`${e.minutes} min`} onClick={() => editExercise(e)} />)
               : log === 'sleep' ? by(ws.sleep).map((s) => <Row key={s.id} title={`${fmtTime(s.bedtime)} to ${fmtTime(s.wake)}`} detail={`${relDay(s.date)}, quality ${s.quality} of 5`} value={`${sleepHours(s)} h`} onClick={() => editSleep(s)} />)
               : by(ws.dayActivities).map((a) => <Row key={a.id} title={a.title} detail={`${relDay(a.date)}, energy ${a.energy} of 5`} value={`${a.steps.toLocaleString()} steps`} onClick={() => editActivity(a)} />)}</ul>
             {!(log === 'exercise' ? ws.exercises : log === 'sleep' ? ws.sleep : ws.dayActivities).length && <p className="px-5 py-4 text-sm text-mute">Nothing logged yet.</p>}
